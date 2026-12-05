@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Firebase Auth Test</title>
+</head>
+<body style="background:#111;color:white;font:18px Arial;padding:30px">
+
+<h2>Подключение Firebase</h2>
+<p id="status">Подключаемся...</p>
+<p id="uid"></p>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyADCzna-77bSvw4FzTKtjyGLp9xw5WA7A",
+  authDomain: "pronsik-xo.firebaseapp.com",
+  databaseURL: "https://pronsik-xo-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "pronsik-xo",
+  storageBucket: "pronsik-xo.firebasestorage.app",
+  messagingSenderId: "647651906228",
+  appId: "1:647651906228:web:42b27e288de39ef271fde1"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+firebase.auth().signInAnonymously()
+.then(user => {
+  document.getElementById("status").textContent =
+    "Подключение успешно!";
+  document.getElementById("uid").textContent =
+    "Твой UID: " + user.user.uid;
+})
+.catch(error => {
+  document.getElementById("status").textContent =
+    "Ошибка: " + error.message;
+});
+</script>
+
+</body>
+</html>
