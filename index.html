@@ -1,197 +1,179 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Крестики-нолики</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XO OBS</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+<style>
+* {
+    box-sizing: border-box;
+}
 
-        body {
-            margin: 0;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #111827;
-            color: white;
-            font-family: Arial, sans-serif;
-        }
+html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
 
-        .game {
-            text-align: center;
-            padding: 20px;
-        }
+#status {
+    color: white;
+    font-size: 32px;
+    font-weight: bold;
+    text-shadow: 0 0 8px black, 0 0 3px black;
+    padding: 10px;
+    text-align: center;
+}
 
-        h1 {
-            font-size: 32px;
-            margin-bottom: 10px;
-        }
+#board {
+    display: grid;
+    grid-template-columns: repeat(3, 190px);
+    grid-template-rows: repeat(3, 190px);
+    gap: 10px;
+    padding: 10px;
+}
 
-        #status {
-            font-size: 20px;
-            margin: 20px 0;
-            color: #a5b4fc;
-        }
+.c {
+    background: rgba(0, 0, 0, .45);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: bold 130px Arial, sans-serif;
+    cursor: pointer;
+    user-select: none;
+    color: white;
+    text-shadow: 0 0 12px black;
+}
 
-        .board {
-            display: grid;
-            grid-template-columns: repeat(3, 100px);
-            grid-template-rows: repeat(3, 100px);
-            gap: 10px;
-            justify-content: center;
-        }
+.c.X {
+    color: #ff5a5a;
+}
 
-        .cell {
-            background: #1f2937;
-            border: 2px solid #374151;
-            border-radius: 15px;
-            font-size: 48px;
-            font-weight: bold;
-            color: white;
-            cursor: pointer;
-            transition: 0.2s;
-        }
+.c.O {
+    color: #5ac8ff;
+}
 
-        .cell:hover {
-            background: #374151;
-        }
-
-        .cell:disabled {
-            cursor: default;
-        }
-
-        button#restart {
-            margin-top: 25px;
-            padding: 13px 25px;
-            background: #6366f1;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-size: 16px;
-            cursor: pointer;
-        }
-
-        button#restart:hover {
-            background: #4f46e5;
-        }
-
-        @media (max-width: 380px) {
-            .board {
-                grid-template-columns: repeat(3, 85px);
-                grid-template-rows: repeat(3, 85px);
-            }
-        }
-    </style>
+.c.win {
+    background: rgba(255, 215, 0, .55);
+}
+</style>
 </head>
 
 <body>
 
-    <div class="game">
-        <h1>Крестики-нолики</h1>
+<div id="status">Ход: X</div>
+<div id="board"></div>
 
-        <div id="status">Ход: X</div>
+<script>
+let b, turn, over, hist, first = 'X';
 
-        <div class="board" id="board">
-            <button class="cell"></button>
-            <button class="cell"></button>
-            <button class="cell"></button>
-            <button class="cell"></button>
-            <button class="cell"></button>
-            <button class="cell"></button>
-            <button class="cell"></button>
-            <button class="cell"></button>
-            <button class="cell"></button>
-        </div>
+const L = [
+    [0,1,2], [3,4,5], [6,7,8],
+    [0,3,6], [1,4,7], [2,5,8],
+    [0,4,8], [2,4,6]
+];
 
-        <button id="restart">Новая игра</button>
-    </div>
+const bd = document.getElementById('board');
+const status = document.getElementById('status');
 
-    <script>
-        const cells = document.querySelectorAll(".cell");
-        const status = document.getElementById("status");
-        const restart = document.getElementById("restart");
+for (let i = 0; i < 9; i++) {
+    const d = document.createElement('div');
+    d.className = 'c';
+    d.id = 'c' + i;
+    d.onclick = () => play(i);
+    bd.appendChild(d);
+}
 
-        let currentPlayer = "X";
-        let gameActive = true;
-        let board = ["", "", "", "", "", "", "", "", ""];
+function draw() {
+    for (let i = 0; i < 9; i++) {
+        const d = document.getElementById('c' + i);
+        d.className = 'c' + (b[i] ? ' ' + b[i] : '');
+        d.textContent = b[i];
+    }
 
-        const winningCombinations = [
-            [0, 1, 2],
-            [3, 4, 5],
-            [6, 7, 8],
-            [0, 3, 6],
-            [1, 4, 7],
-            [2, 5, 8],
-            [0, 4, 8],
-            [2, 4, 6]
-        ];
+    status.textContent = over
+        ? (b.includes('') ? 'Победил: ' + (turn === 'X' ? 'O' : 'X') : 'Ничья!')
+        : 'Ход: ' + turn;
+}
 
-        function checkWinner() {
-            for (const combination of winningCombinations) {
-                const [a, b, c] = combination;
+function reset() {
+    b = Array(9).fill('');
+    turn = first;
+    over = false;
+    hist = [];
+    draw();
+}
 
-                if (
-                    board[a] &&
-                    board[a] === board[b] &&
-                    board[a] === board[c]
-                ) {
-                    return true;
-                }
-            }
+function play(i) {
+    if (over) {
+        reset();
+        return;
+    }
 
-            return false;
-        }
+    if (b[i]) return;
 
-        function handleClick(event) {
-            const index = [...cells].indexOf(event.target);
+    b[i] = turn;
+    hist.push(i);
 
-            if (!gameActive || board[index] !== "") {
-                return;
-            }
+    for (const l of L) {
+        if (l.every(k => b[k] === turn)) {
+            over = true;
+            draw();
 
-            board[index] = currentPlayer;
-            event.target.textContent = currentPlayer;
-            event.target.disabled = true;
-
-            if (checkWinner()) {
-                status.textContent = "Победил: " + currentPlayer;
-                gameActive = false;
-                return;
-            }
-
-            if (!board.includes("")) {
-                status.textContent = "Ничья!";
-                gameActive = false;
-                return;
-            }
-
-            currentPlayer = currentPlayer === "X" ? "O" : "X";
-            status.textContent = "Ход: " + currentPlayer;
-        }
-
-        function restartGame() {
-            currentPlayer = "X";
-            gameActive = true;
-            board = ["", "", "", "", "", "", "", "", ""];
-
-            cells.forEach(cell => {
-                cell.textContent = "";
-                cell.disabled = false;
+            l.forEach(k => {
+                document.getElementById('c' + k)
+                    .classList.add('win');
             });
 
-            status.textContent = "Ход: X";
+            return;
         }
+    }
 
-        cells.forEach(cell => {
-            cell.addEventListener("click", handleClick);
-        });
+    if (b.every(x => x)) {
+        over = true;
+        draw();
+        return;
+    }
 
-        restart.addEventListener("click", restartGame);
-    </script>
+    turn = turn === 'X' ? 'O' : 'X';
+    draw();
+}
+
+function undo() {
+    if (!hist.length) return;
+
+    b[hist.pop()] = '';
+    over = false;
+
+    turn = hist.length % 2
+        ? (first === 'X' ? 'O' : 'X')
+        : first;
+
+    draw();
+}
+
+document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+
+    if (k === 'r') reset();
+    if (k === 'u') undo();
+
+    if (k === 'x') {
+        first = first === 'X' ? 'O' : 'X';
+        reset();
+    }
+});
+
+document.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    reset();
+});
+
+reset();
+</script>
 
 </body>
 </html>
