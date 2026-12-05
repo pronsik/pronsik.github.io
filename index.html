@@ -3,47 +3,135 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>XO</title>
-
+<title>XO Arena</title>
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
-html, body {
+body {
   margin: 0;
-  padding: 0;
-  background: transparent;
   font-family: Arial, sans-serif;
   color: white;
 }
 
-body {
-  overflow: hidden;
+/* Интерфейс владельца */
+body.owner {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, #263750, #101722 65%);
 }
 
 #app {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 22px;
+}
+
+body.owner #app {
+  width: min(900px, 100%);
+  margin: auto;
+  padding: 35px 20px;
+}
+
+#header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#header h1 {
+  margin: 0;
+  font-size: 27px;
+  letter-spacing: 2px;
+}
+
+#connection {
+  color: #6ee7a0;
+  font-size: 13px;
+  background: rgba(110,231,160,.12);
+  padding: 9px 13px;
+  border-radius: 20px;
+}
+
+#main {
+  display: flex;
+  align-items: flex-start;
   justify-content: center;
-  gap: 18px;
+  gap: 22px;
+  width: 100%;
+  flex-wrap: wrap;
 }
 
-/* Игровое поле */
-
-#gameShell {
-  width: 310px;
-  height: 330px;
-  position: relative;
-  flex-shrink: 0;
+.panel {
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 17px;
+  padding: 20px;
+  backdrop-filter: blur(12px);
 }
+
+#gamePanel {
+  min-width: 350px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#gamePanel h2, #controls h2 {
+  margin: 0 0 17px;
+  font-size: 17px;
+}
+
+#controls {
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#controls h2 {
+  text-align: center;
+}
+
+#playerCards {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.player {
+  flex: 1;
+  background: rgba(255,255,255,.07);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: #b9c5d5;
+}
+
+.player strong {
+  display: block;
+  font-size: 25px;
+  margin-bottom: 4px;
+}
+
+.player.x strong { color: #ff6868; }
+.player.o strong { color: #5ac8ff; }
 
 #status {
+  width: 310px;
   height: 25px;
   text-align: center;
   font-size: 17px;
   font-weight: bold;
+}
+
+#gameShell {
+  position: relative;
+  width: 310px;
+  height: 330px;
+  flex-shrink: 0;
 }
 
 #board {
@@ -71,77 +159,72 @@ body {
 .cell.o { color: #5ac8ff; }
 .cell.win { background: rgba(255,215,0,.55); }
 
-/* Затемнение после окончания */
-
 #finishOverlay {
+  display: none;
   position: absolute;
   inset: 0;
-  background: rgba(0,0,0,.48);
-  display: none;
+  z-index: 5;
+  border-radius: 8px;
+  background: rgba(0,0,0,.78);
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
-  z-index: 5;
-}
-
-#finishOverlay.visible {
-  display: flex;
-}
-
-#finishText {
-  color: white;
-  font-size: 21px;
-  font-weight: bold;
-  font-style: italic;
-  text-align: center;
-  text-shadow: 0 2px 5px black;
-  padding: 15px;
-}
-
-/* Панель управления */
-
-#controls {
-  width: 310px;
-  display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 15px;
-  background: rgba(0,0,0,.72);
-  border: 1px solid rgba(255,255,255,.15);
-  border-radius: 12px;
-}
-
-#controls h3 {
-  margin: 0 0 3px;
-  font-size: 17px;
   text-align: center;
+  cursor: pointer;
+  padding: 20px;
 }
 
-.controlButton {
+#finishOverlay.visible { display: flex; }
+
+#finishTitle {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+#finishHint {
+  font-size: 15px;
+  color: #cbd5e1;
+  font-style: italic;
+}
+
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 14px;
   width: 100%;
-  border: none;
-  border-radius: 8px;
-  padding: 12px;
-  background: rgba(255,255,255,.13);
   color: white;
   font-size: 15px;
   font-weight: bold;
   cursor: pointer;
+  transition: .15s;
 }
 
-.controlButton:hover {
-  background: rgba(255,255,255,.23);
+button:hover { filter: brightness(1.15); }
+button:active { transform: scale(.98); }
+
+#newGame {
+  background: #2563eb;
 }
 
-.controlButton:active {
-  transform: scale(.98);
+#undo {
+  background: #374151;
 }
 
-/* Режим OBS */
+#help {
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.6;
+}
 
+/* OBS: только игровое поле */
 body.viewer {
   width: 310px;
   height: 330px;
+  overflow: hidden;
+  background: transparent;
 }
 
 body.viewer #app {
@@ -150,29 +233,37 @@ body.viewer #app {
   gap: 0;
 }
 
-body.viewer #controls {
+body.viewer #header,
+body.viewer #controls,
+body.viewer #playerCards,
+body.viewer #gamePanel h2 {
   display: none;
+}
+
+body.viewer #main,
+body.viewer #gamePanel {
+  width: 310px;
+  min-width: 310px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: block;
 }
 
 body.viewer #finishOverlay {
   pointer-events: none;
+  background: rgba(0,0,0,.72);
 }
 
-body.viewer #finishText {
-  display: none;
+body.viewer #finishTitle {
+  font-size: 26px;
+  color: white;
 }
 
-/* Режим владельца */
-
-body.owner {
-  width: 100%;
-  min-height: 100vh;
-  overflow: auto;
-}
-
-body.owner #app {
-  min-height: 100vh;
-  padding: 20px;
+body.viewer #finishHint {
+  font-size: 14px;
+  color: #d1d5db;
 }
 </style>
 </head>
@@ -180,21 +271,53 @@ body.owner #app {
 <body>
 <div id="app">
 
-  <div id="gameShell">
-    <div id="status">Подключение...</div>
-    <div id="board"></div>
-
-    <div id="finishOverlay">
-      <div id="finishText">Нажми для реванша</div>
+  <header id="header">
+    <div>
+      <h1>XO ARENA</h1>
+      <div style="color:#94a3b8;font-size:13px;margin-top:5px">
+        Панель управления игрой
+      </div>
     </div>
-  </div>
+    <div id="connection">● Подключение...</div>
+  </header>
 
-  <div id="controls">
-    <h3>Управление XO</h3>
-    <button class="controlButton" id="newGame">↻ Новая игра</button>
-    <button class="controlButton" id="undo">↶ Отменить ход</button>
-  </div>
+  <div id="main">
+    <section class="panel" id="gamePanel">
+      <h2>ИГРОВОЕ ПОЛЕ</h2>
 
+      <div id="playerCards">
+        <div class="player x">
+          <strong>X</strong>
+          Игрок X
+        </div>
+        <div class="player o">
+          <strong>O</strong>
+          Игрок O
+        </div>
+      </div>
+
+      <div id="gameShell">
+        <div id="status">Подключение...</div>
+        <div id="board"></div>
+
+        <div id="finishOverlay">
+          <div id="finishTitle"></div>
+          <div id="finishHint"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="controls">
+      <h2>УПРАВЛЕНИЕ</h2>
+      <button id="newGame">↻ Новая игра</button>
+      <button id="undo">↶ Отменить ход</button>
+      <div id="help">
+        После завершения партии нажми на поле, чтобы начать реванш.
+        <br><br>
+        Управление доступно только владельцу.
+      </div>
+    </section>
+  </div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -213,16 +336,19 @@ const firebaseConfig = {
   measurementId: "G-4QB484JSST"
 };
 
+const OWNER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
+const viewer = new URLSearchParams(location.search).get("mode") === "viewer";
+
+document.body.classList.add(viewer ? "viewer" : "owner");
+
 firebase.initializeApp(firebaseConfig);
 
 const auth = firebase.auth();
 const db = firebase.database();
 const gameRef = db.ref("games/xo");
 
-const OWNER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
-const viewer = new URLSearchParams(location.search).get("mode") === "viewer";
-
-document.body.classList.add(viewer ? "viewer" : "owner");
+let isOwner = false;
+let history = [];
 
 let game = {
   cells: Array(9).fill(""),
@@ -231,12 +357,17 @@ let game = {
   winCells: []
 };
 
-let history = [];
-let isOwner = false;
-
 const board = document.getElementById("board");
 const status = document.getElementById("status");
 const overlay = document.getElementById("finishOverlay");
+const finishTitle = document.getElementById("finishTitle");
+const finishHint = document.getElementById("finishHint");
+const connection = document.getElementById("connection");
+
+function resultText() {
+  if (game.winner === "draw") return "НИЧЬЯ!";
+  return "ПОБЕДА " + game.winner + "!";
+}
 
 function render() {
   board.innerHTML = "";
@@ -266,6 +397,16 @@ function render() {
   }
 
   overlay.classList.toggle("visible", !!game.winner);
+
+  if (game.winner) {
+    finishTitle.textContent = viewer
+      ? resultText()
+      : "Нажми для реванша";
+
+    finishHint.textContent = viewer
+      ? "Партия завершена"
+      : resultText();
+  }
 }
 
 function checkWinner(cells) {
@@ -281,10 +422,7 @@ function checkWinner(cells) {
     if (cells[a] &&
         cells[a] === cells[b] &&
         cells[a] === cells[c]) {
-      return {
-        winner: cells[a],
-        winCells: line
-      };
+      return { winner: cells[a], winCells: line };
     }
   }
 
@@ -296,7 +434,7 @@ function saveGame() {
 
   gameRef.set(game).catch(error => {
     console.error(error);
-    status.textContent = "Ошибка сохранения";
+    connection.textContent = "● Ошибка сохранения";
   });
 }
 
@@ -347,12 +485,6 @@ function undo() {
   saveGame();
 }
 
-overlay.addEventListener("click", () => {
-  if (isOwner && game.winner) {
-    resetGame();
-  }
-});
-
 board.addEventListener("click", event => {
   if (!isOwner || game.winner) return;
 
@@ -363,6 +495,10 @@ board.addEventListener("click", event => {
   if (index >= 0) makeMove(index);
 });
 
+overlay.addEventListener("click", () => {
+  if (isOwner && game.winner) resetGame();
+});
+
 document.getElementById("newGame").addEventListener("click", resetGame);
 document.getElementById("undo").addEventListener("click", undo);
 
@@ -371,10 +507,12 @@ auth.signInAnonymously()
     isOwner = auth.currentUser.uid === OWNER_UID;
 
     if (!viewer && !isOwner) {
-      status.textContent = "Нет доступа к управлению";
+      connection.textContent = "● Нет доступа";
       document.getElementById("controls").style.display = "none";
       return;
     }
+
+    connection.textContent = "● Онлайн";
 
     gameRef.on("value", snapshot => {
       const data = snapshot.val();
@@ -393,12 +531,12 @@ auth.signInAnonymously()
       render();
     }, error => {
       console.error(error);
-      status.textContent = "Ошибка чтения Firebase";
+      connection.textContent = "● Ошибка чтения";
     });
   })
   .catch(error => {
     console.error(error);
-    status.textContent = "Ошибка Firebase";
+    connection.textContent = "● Ошибка Firebase";
   });
 </script>
 </body>
