@@ -3,177 +3,241 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>XO OBS</title>
+<title>XO</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
-
 html, body {
-    margin: 0;
-    padding: 0;
-    background: transparent !important;
-    overflow: hidden;
-    font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  width: 310px;
+  height: 330px;
+  overflow: hidden;
+  background: transparent;
+  font-family: Arial, sans-serif;
+  color: white;
 }
 
 #status {
-    color: white;
-    font-size: 16px;
-    font-weight: bold;
-    text-shadow: 0 0 4px black, 0 0 2px black;
-    padding: 5px;
-    text-align: center;
+  height: 25px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: bold;
 }
 
 #board {
-    display: grid;
-    grid-template-columns: repeat(3, 95px);
-    grid-template-rows: repeat(3, 95px);
-    gap: 5px;
-    padding: 5px;
+  display: grid;
+  grid-template-columns: repeat(3, 95px);
+  grid-template-rows: repeat(3, 95px);
+  gap: 5px;
+  padding: 5px;
 }
 
-.c {
-    background: rgba(0, 0, 0, .45);
-    border-radius: 7px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font: bold 65px Arial, sans-serif;
-    cursor: pointer;
-    user-select: none;
-    color: white;
-    text-shadow: 0 0 6px black;
+.cell {
+  background: rgba(0,0,0,.45);
+  border-radius: 7px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 65px;
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
 }
 
-.c.X {
-    color: #ff5a5a;
-}
+.cell.x { color: #ff5a5a; }
+.cell.o { color: #5ac8ff; }
+.cell.win { background: rgba(255,215,0,.55); }
 
-.c.O {
-    color: #5ac8ff;
-}
-
-.c.win {
-    background: rgba(255, 215, 0, .55);
-}
 </style>
 </head>
 
 <body>
-
-<div id="status">Ход: X</div>
+<div id="status">Подключение...</div>
 <div id="board"></div>
 
-<script>
-let b, turn, over, hist, first = 'X';
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-const L = [
+<script>
+const firebaseConfig = {
+  apiKey: "ВСТАВЬ_API_KEY",
+  authDomain: "pronsik-xo.firebaseapp.com",
+  databaseURL: "https://pronsik-xo-default-rtdb.europe-west1.firebasedatabase.app/",
+  projectId: "pronsik-xo",
+  storageBucket: "pronsik-xo.firebasestorage.app",
+  messagingSenderId: "647651906228",
+  appId: "1:647651906228:web:42b27e288de39ef271fde1",
+  measurementId: "G-4QB484JSST"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.database();
+const gameRef = db.ref("games/xo");
+
+const params = new URLSearchParams(location.search);
+const viewer = params.get("mode") === "viewer";
+
+let game = {
+  cells: Array(9).fill(""),
+  turn: "X",
+  winner: "",
+  winCells: []
+};
+
+let history = [];
+
+const board = document.getElementById("board");
+const status = document.getElementById("status");
+
+function render() {
+  board.innerHTML = "";
+
+  game.cells.forEach((value, i) => {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+
+    if (value) {
+      cell.textContent = value;
+      cell.classList.add(value.toLowerCase());
+    }
+
+    if (game.winCells.includes(i)) {
+      cell.classList.add("win");
+    }
+
+    if (!viewer) {
+      cell.addEventListener("click", () => makeMove(i));
+    }
+
+    board.appendChild(cell);
+  });
+
+  if (game.winner === "draw") {
+    status.textContent = "Ничья!";
+  } else if (game.winner) {
+    status.textContent = "Победил: " + game.winner;
+  } else {
+    status.textContent = "Ход: " + game.turn;
+  }
+}
+
+function checkWinner(cells) {
+  const lines = [
     [0,1,2], [3,4,5], [6,7,8],
     [0,3,6], [1,4,7], [2,5,8],
     [0,4,8], [2,4,6]
-];
+  ];
 
-const bd = document.getElementById('board');
-const status = document.getElementById('status');
+  for (const line of lines) {
+    const [a,b,c] = line;
 
-for (let i = 0; i < 9; i++) {
-    const d = document.createElement('div');
-    d.className = 'c';
-    d.id = 'c' + i;
-    d.onclick = () => play(i);
-    bd.appendChild(d);
+    if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) {
+      return { winner: cells[a], winCells: line };
+    }
+  }
+
+  return null;
 }
 
-function draw() {
-    for (let i = 0; i < 9; i++) {
-        const d = document.getElementById('c' + i);
-        d.className = 'c' + (b[i] ? ' ' + b[i] : '');
-        d.textContent = b[i];
-    }
+function saveGame() {
+  if (viewer) return;
 
-    status.textContent = over
-        ? (b.includes('') ? 'Победил: ' + (turn === 'X' ? 'O' : 'X') : 'Ничья!')
-        : 'Ход: ' + turn;
+  gameRef.set(game).catch(error => {
+    console.error(error);
+    status.textContent = "Ошибка сохранения";
+  });
 }
 
-function reset() {
-    b = Array(9).fill('');
-    turn = first;
-    over = false;
-    hist = [];
-    draw();
+function makeMove(i) {
+  if (viewer || game.cells[i] || game.winner) return;
+
+  history.push(JSON.parse(JSON.stringify(game)));
+
+  game.cells[i] = game.turn;
+
+  const result = checkWinner(game.cells);
+
+  if (result) {
+    game.winner = result.winner;
+    game.winCells = result.winCells;
+  } else if (game.cells.every(Boolean)) {
+    game.winner = "draw";
+  } else {
+    game.turn = game.turn === "X" ? "O" : "X";
+  }
+
+  render();
+  saveGame();
 }
 
-function play(i) {
-    if (over) {
-        reset();
-        return;
-    }
+function resetGame() {
+  if (viewer) return;
 
-    if (b[i]) return;
+  history.push(JSON.parse(JSON.stringify(game)));
 
-    b[i] = turn;
-    hist.push(i);
+  game = {
+    cells: Array(9).fill(""),
+    turn: "X",
+    winner: "",
+    winCells: []
+  };
 
-    for (const l of L) {
-        if (l.every(k => b[k] === turn)) {
-            over = true;
-            draw();
-
-            l.forEach(k => {
-                document.getElementById('c' + k)
-                    .classList.add('win');
-            });
-
-            return;
-        }
-    }
-
-    if (b.every(x => x)) {
-        over = true;
-        draw();
-        return;
-    }
-
-    turn = turn === 'X' ? 'O' : 'X';
-    draw();
+  render();
+  saveGame();
 }
 
 function undo() {
-    if (!hist.length) return;
+  if (viewer || !history.length) return;
 
-    b[hist.pop()] = '';
-    over = false;
-
-    turn = hist.length % 2
-        ? (first === 'X' ? 'O' : 'X')
-        : first;
-
-    draw();
+  game = history.pop();
+  render();
+  saveGame();
 }
 
-document.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase();
+document.addEventListener("keydown", event => {
+  if (viewer) return;
 
-    if (k === 'r') reset();
-    if (k === 'u') undo();
+  if (event.key.toLowerCase() === "r") resetGame();
+  if (event.key.toLowerCase() === "u") undo();
+});
 
-    if (k === 'x') {
-        first = first === 'X' ? 'O' : 'X';
-        reset();
+document.addEventListener("contextmenu", event => {
+  if (viewer) return;
+  event.preventDefault();
+  resetGame();
+});
+
+auth.signInAnonymously()
+  .then(() => {
+    if (!viewer && auth.currentUser.uid !== "tInFWOAhW7akV3TCKcTUgxNv7yp2") {
+      status.textContent = "Нет доступа к управлению";
+      return;
     }
-});
 
-document.addEventListener('contextmenu', e => {
-    e.preventDefault();
-    reset();
-});
+    gameRef.on("value", snapshot => {
+      const data = snapshot.val();
 
-reset();
+      if (data) {
+        game = {
+          cells: Array.isArray(data.cells) ? data.cells : Array(9).fill(""),
+          turn: data.turn || "X",
+          winner: data.winner || "",
+          winCells: Array.isArray(data.winCells) ? data.winCells : []
+        };
+      } else if (!viewer) {
+        saveGame();
+      }
+
+      render();
+    });
+  })
+  .catch(error => {
+    console.error(error);
+    status.textContent = "Ошибка Firebase";
+  });
 </script>
-
 </body>
 </html>
