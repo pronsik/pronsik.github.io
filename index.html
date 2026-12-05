@@ -1,250 +1,250 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>XO ARENA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Крестики-нолики</title>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
 <style>
-:root{
-  --bg:#0b1220;--panel:#121e32;--panel2:#1a2942;
-  --text:#edf4ff;--muted:#91a4c1;
-  --blue:#5ac8ff;--red:#ff5a5a;
-  --gold:rgba(255,215,0,.55);
-}
-*{box-sizing:border-box}
-body{
-  margin:0;min-height:100vh;background:var(--bg);
-  color:var(--text);font-family:Arial,sans-serif;padding:24px;
-}
-button,input{
-  font:inherit;
-}
-button{
-  border:0;border-radius:12px;padding:13px 18px;
-  font-size:14px;font-weight:700;cursor:pointer;
-  color:white;background:#287fc2;
-}
-button:disabled{opacity:.4;cursor:not-allowed}
-button.secondary{background:#293a55}
-button.danger{background:#9e3946}
-button:hover:not(:disabled){filter:brightness(1.13)}
-input{
-  width:100%;padding:13px;border-radius:10px;
-  border:1px solid #354968;background:#0b1526;
-  color:white;outline:none;
-}
-input:focus{border-color:var(--blue)}
-#app{max-width:760px;margin:0 auto}
-header{text-align:center;margin:10px 0 28px}
-.logo{font-size:34px;font-weight:900;letter-spacing:3px}
-.logo span{color:var(--blue)}
-.subtitle{color:var(--muted);margin-top:7px}
-.panel{
-  background:var(--panel);border:1px solid #263853;
-  border-radius:18px;padding:22px;margin:16px 0;
-}
-h2{font-size:19px;margin:0 0 15px}
-.muted{color:var(--muted);font-size:13px}
-.status{font-size:13px;color:var(--muted);margin:12px 0}
-.room-list{display:grid;gap:10px;margin-top:16px}
-.room-item{
-  background:var(--panel2);padding:14px;border-radius:12px;
-  display:flex;justify-content:space-between;
-  align-items:center;gap:12px;
-}
-.room-item small{
-  display:block;color:var(--muted);margin-top:5px;
-}
-.room-actions{display:flex;gap:7px;flex-wrap:wrap}
-.room-actions button{padding:9px 12px;font-size:12px}
-.links{display:grid;gap:9px;margin-top:15px}
-.linkline{
-  background:#0b1526;border-radius:10px;padding:11px;
-  overflow-wrap:anywhere;font-size:12px;color:#b9d8f5;
-}
-.linkline button{margin-top:8px;padding:8px 12px;font-size:12px}
-.players{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.player{
-  background:var(--panel2);border:1px solid #2b3c58;
-  border-radius:14px;padding:14px;text-align:center;
-}
-.player strong{font-size:28px;display:block;margin-bottom:5px}
-.player.x strong{color:var(--red)}
-.player.o strong{color:var(--blue)}
-.player.active{border-color:#6bc9ff;box-shadow:0 0 0 1px #6bc9ff}
-.room-title{
-  text-align:center;font-size:23px;font-weight:900;
-  margin-bottom:8px;overflow-wrap:anywhere;
-}
-.room-tools{
-  display:flex;justify-content:center;gap:9px;
-  flex-wrap:wrap;margin:12px 0 18px;
-}
-.board-wrap{
-  position:relative;width:min(100%,330px);margin:20px auto;
-}
-.board{
-  display:grid;grid-template-columns:repeat(3,1fr);
-  gap:5px;width:100%;aspect-ratio:1;
-}
-.cell{
-  background:rgba(0,0,0,.35);border:1px solid #2b3d58;
-  border-radius:9px;display:flex;align-items:center;
-  justify-content:center;font-size:clamp(42px,12vw,70px);
-  font-weight:800;cursor:pointer;user-select:none;
-}
-.cell.x{color:var(--red)}
-.cell.o{color:var(--blue)}
-.cell.win{background:var(--gold)}
-.result-overlay{
-  position:absolute;inset:0;border-radius:10px;
-  background:rgba(0,0,0,.78);display:flex;
-  align-items:center;justify-content:center;
-  flex-direction:column;text-align:center;
-  padding:15px;cursor:pointer;
-}
-.result-title{font-size:clamp(22px,6vw,32px);font-weight:900}
-.result-hint{font-size:13px;color:#d4deed;margin-top:12px}
-.controls{
-  display:flex;justify-content:center;gap:10px;flex-wrap:wrap;
-}
-.hidden{display:none!important}
-.error{color:#ff8585;margin-top:10px}
-.room-title-edit{
-  display:flex;gap:8px;max-width:420px;margin:12px auto;
-}
-.room-title-edit input{min-width:0}
-@media(max-width:500px){
-  body{padding:14px}
-  .panel{padding:15px}
-  .room-item{align-items:flex-start;flex-direction:column}
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
 }
 
-/* OBS */
-body.viewer-mode{
-  background:transparent;padding:0;min-height:0;
+body.viewer {
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
 }
-body.viewer-mode #app{width:310px;max-width:310px;margin:0}
-body.viewer-mode header,
-body.viewer-mode .owner-only,
-body.viewer-mode .players,
-body.viewer-mode .viewer-status{display:none!important}
-body.viewer-mode .panel{
-  background:transparent;border:0;padding:0;margin:0;
+
+.container {
+  width: 100%;
+  max-width: 650px;
+  margin: 0 auto;
 }
-body.viewer-mode .room-title{
-  font-size:14px;margin:0 0 7px;
+
+h1, h2 { text-align: center; }
+
+.panel {
+  background: #1c2a40;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 15px 0;
 }
-body.viewer-mode .board-wrap{width:310px;margin:0}
-body.viewer-mode .board{gap:5px}
-body.viewer-mode .cell{
-  background:rgba(0,0,0,.45);border:0;
-  border-radius:5px;font-size:65px;
+
+input {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid #40516b;
+  border-radius: 8px;
+  background: #101827;
+  color: white;
+  font-size: 16px;
 }
-body.viewer-mode .cell.win{background:var(--gold)}
-body.viewer-mode .result-overlay{
-  background:rgba(0,0,0,.78);border-radius:5px;
+
+button, .link-button {
+  display: inline-block;
+  padding: 11px 15px;
+  margin: 5px 3px;
+  border: 0;
+  border-radius: 8px;
+  background: #2878df;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
 }
-body.viewer-mode .result-hint{display:none}
+
+button:hover, .link-button:hover { opacity: .85; }
+button.danger { background: #c83d4b; }
+button.gray { background: #52647e; }
+button.green { background: #198754; }
+
+.room-item {
+  padding: 13px;
+  margin: 10px 0;
+  background: #101827;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+.room-item strong { display: block; margin-bottom: 5px; }
+.small { color: #aebbd0; font-size: 12px; }
+
+#gameArea {
+  text-align: center;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(3, 95px);
+  grid-template-rows: repeat(3, 95px);
+  gap: 5px;
+  padding: 5px;
+  width: max-content;
+  margin: 15px auto;
+  position: relative;
+}
+
+.cell {
+  width: 95px;
+  height: 95px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,.45);
+  border-radius: 5px;
+  font-size: 65px;
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cell.x { color: #ff5a5a; }
+.cell.o { color: #5ac8ff; }
+.cell.winning { background: rgba(255,215,0,.55); }
+
+#resultOverlay {
+  display: none;
+  position: absolute;
+  inset: 5px;
+  z-index: 5;
+  background: rgba(0,0,0,.78);
+  border-radius: 5px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  cursor: pointer;
+  padding: 10px;
+}
+
+#resultText {
+  font-size: 26px;
+  font-weight: bold;
+  text-align: center;
+}
+
+#rematchText {
+  font-size: 13px;
+  color: #ddd;
+  margin-top: 12px;
+}
+
+#status {
+  text-align: center;
+  font-size: 18px;
+  margin: 12px 0;
+}
+
+#gameControls { text-align: center; }
+
+body.viewer #status,
+body.viewer #gameControls,
+body.viewer #roomHeading,
+body.viewer #homeArea {
+  display: none !important;
+}
+
+body.viewer #gameArea {
+  width: 310px;
+  max-width: 310px;
+  margin: 0;
+}
+
+body.viewer #board {
+  margin: 0;
+}
+
+body.viewer .cell {
+  cursor: default;
+}
+
+.hidden { display: none !important; }
+
+hr {
+  border: 0;
+  border-top: 1px solid #40516b;
+  margin: 18px 0;
+}
 </style>
 </head>
 
 <body>
-<div id="app">
+<div class="container" id="homeArea">
+  <h1>Крестики-нолики</h1>
 
-<header>
-  <div class="logo">XO <span>ARENA</span></div>
-  <div class="subtitle">Твоя арена для игры в крестики-нолики</div>
-</header>
-
-<main id="home" class="hidden">
-  <section class="panel">
+  <div class="panel">
     <h2>Создать комнату</h2>
-    <p class="muted">
-      Создай отдельную игру. При создании нужно будет указать
-      ник модератора — он станет названием комнаты.
-    </p>
-    <button id="createBtn">＋ Создать комнату</button>
-    <div id="homeStatus" class="status"></div>
-    <div id="homeError" class="error"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Мои комнаты на этом устройстве</h2>
-    <div id="roomList" class="room-list">
-      <p class="muted">Пока комнат нет.</p>
-    </div>
-  </section>
-</main>
-
-<main id="game" class="hidden">
-  <section class="panel">
-
-    <div id="roomTitle" class="room-title">XO ARENA</div>
-
-    <div class="owner-only room-tools">
-      <button class="secondary" id="renameRoom">Изменить название</button>
-      <button class="danger" id="deleteRoom">Удалить комнату</button>
-    </div>
-
-    <div class="owner-only">
-      <div class="muted">Ссылки этой комнаты</div>
-      <div class="links">
-        <div>
-          <div class="muted">Ссылка управления</div>
-          <div id="controlLink" class="linkline"></div>
-          <button class="secondary" id="copyControl">Копировать ссылку управления</button>
-        </div>
-        <div>
-          <div class="muted">Ссылка для OBS</div>
-          <div id="viewerLink" class="linkline"></div>
-          <button class="secondary" id="copyViewer">Копировать OBS-ссылку</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="roomStatus" class="status">Подключение...</div>
-
-    <div class="players">
-      <div id="playerX" class="player x">
-        <strong>X</strong><span>Игрок X</span>
-      </div>
-      <div id="playerO" class="player o">
-        <strong>O</strong><span>Игрок O</span>
-      </div>
-    </div>
-
-    <div class="board-wrap">
-      <div id="board" class="board"></div>
-      <div id="resultOverlay" class="result-overlay hidden">
-        <div id="resultTitle" class="result-title"></div>
-        <div id="resultHint" class="result-hint"></div>
-      </div>
-    </div>
-
-    <div class="viewer-status muted" id="viewerStatus"></div>
-
-    <div class="owner-only controls">
-      <button id="newGame">Новая игра</button>
-      <button id="undo" class="secondary">Отменить ход</button>
-    </div>
-
-    <div id="permissionMessage" class="muted hidden">
-      Это комната другого модератора. Доступен только просмотр.
-    </div>
-    <div id="roomError" class="error"></div>
-  </section>
-
-  <div class="controls">
-    <button id="backHome" class="secondary owner-only">На главную</button>
+    <input id="moderatorName" placeholder="Имя модератора">
+    <input id="newRoomName" placeholder="Название комнаты">
+    <button class="green" onclick="createRoom()">Создать комнату</button>
   </div>
-</main>
+
+  <div class="panel">
+    <h2>Мои комнаты</h2>
+    <div id="myRooms">Загрузка...</div>
+  </div>
+
+  <div class="panel hidden" id="masterPanel">
+    <h2>Панель владельца</h2>
+    <p class="small">Здесь отображаются все комнаты всех модераторов.</p>
+    <button class="danger" onclick="deleteAllRooms()">Удалить все комнаты</button>
+    <hr>
+    <div id="allRooms">Загрузка комнат...</div>
+  </div>
 </div>
+
+<div id="gamePage" class="hidden">
+  <div id="roomHeading">
+    <h2 id="roomTitle">Комната</h2>
+    <div class="small" id="moderatorTitle" style="text-align:center"></div>
+  </div>
+
+  <div id="gameArea">
+    <div id="status"></div>
+
+    <div id="board">
+      <div class="cell" data-index="0"></div>
+      <div class="cell" data-index="1"></div>
+      <div class="cell" data-index="2"></div>
+      <div class="cell" data-index="3"></div>
+      <div class="cell" data-index="4"></div>
+      <div class="cell" data-index="5"></div>
+      <div class="cell" data-index="6"></div>
+      <div class="cell" data-index="7"></div>
+      <div class="cell" data-index="8"></div>
+
+      <div id="resultOverlay">
+        <div id="resultText"></div>
+        <div id="rematchText"></div>
+      </div>
+    </div>
+
+    <div id="gameControls">
+      <button onclick="undoMove()" class="gray">Отменить ход</button>
+      <button onclick="newGame()">Новая игра</button>
+      <button onclick="renameRoom()" class="gray">Изменить название</button>
+      <button onclick="deleteCurrentRoom()" class="danger">Удалить комнату</button>
+      <p><a class="link-button" href="/">К списку комнат</a></p>
+    </div>
+  </div>
+</div>
+
+<div id="errorMessage" style="text-align:center"></div>
 
 <script>
 const firebaseConfig = {
@@ -258,456 +258,499 @@ const firebaseConfig = {
   measurementId: "G-4QB484JSST"
 };
 
+// Аккаунт главного владельца
+const MASTER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
+
 firebase.initializeApp(firebaseConfig);
+
 const auth = firebase.auth();
 const db = firebase.database();
 
-const $ = id => document.getElementById(id);
-const params = new URLSearchParams(location.search);
-const roomId = params.get("room");
-const viewerMode = params.get("mode") === "viewer";
-
 let uid = null;
-let roomRef = null;
-let roomData = null;
+let isMaster = false;
+let currentRoomId = null;
+let currentRoom = null;
 let isOwner = false;
+let isViewer = false;
+let roomRef = null;
 
-if(viewerMode) document.body.classList.add("viewer-mode");
+const params = new URLSearchParams(location.search);
+const requestedRoom = params.get("room");
 
-function emptyGame(owner,name){
-  return {
-    owner,
-    name,
-    cells:Array(9).fill(""),
-    turn:"X",
-    winner:"",
-    winCells:[],
-    draw:false,
-    history:[],
-    createdAt:Date.now()
-  };
+isViewer = params.get("mode") === "viewer";
+
+if (isViewer) document.body.classList.add("viewer");
+
+function showError(message) {
+  document.getElementById("errorMessage").textContent = message;
 }
 
-function getSavedRooms(){
-  try{
-    return JSON.parse(localStorage.getItem("xoRooms") || "[]");
-  }catch(e){
+function getSavedRooms() {
+  try {
+    return JSON.parse(localStorage.getItem("myXORooms") || "[]");
+  } catch {
     return [];
   }
 }
 
-function saveRoom(id,name){
+function saveRoomLocally(id, name) {
   const rooms = getSavedRooms().filter(r => r.id !== id);
-  rooms.unshift({id,name,date:Date.now()});
-  localStorage.setItem("xoRooms",JSON.stringify(rooms.slice(0,30)));
+  rooms.unshift({ id, name });
+  localStorage.setItem("myXORooms", JSON.stringify(rooms));
 }
 
-function removeSavedRoom(id){
+function removeRoomLocally(id) {
   const rooms = getSavedRooms().filter(r => r.id !== id);
-  localStorage.setItem("xoRooms",JSON.stringify(rooms));
+  localStorage.setItem("myXORooms", JSON.stringify(rooms));
 }
 
-function showHome(){
-  $("home").classList.remove("hidden");
-  $("game").classList.add("hidden");
-  renderRoomList();
+auth.signInAnonymously()
+  .then(result => {
+    uid = result.user.uid;
+    isMaster = uid === MASTER_UID;
+
+    if (requestedRoom) {
+      openRoom(requestedRoom);
+    } else {
+      showHome();
+    }
+  })
+  .catch(error => {
+    showError("Ошибка авторизации Firebase: " + error.message);
+  });
+
+function showHome() {
+  document.getElementById("homeArea").classList.remove("hidden");
+  document.getElementById("gamePage").classList.add("hidden");
+
+  renderMyRooms();
+
+  if (isMaster) {
+    document.getElementById("masterPanel").classList.remove("hidden");
+    loadAllRooms();
+  }
 }
 
-function showGame(){
-  $("home").classList.add("hidden");
-  $("game").classList.remove("hidden");
-}
-
-function renderRoomList(){
-  const list = $("roomList");
+function renderMyRooms() {
+  const container = document.getElementById("myRooms");
   const rooms = getSavedRooms();
-  list.innerHTML = "";
 
-  if(!rooms.length){
-    list.innerHTML = '<p class="muted">Пока комнат нет.</p>';
+  container.innerHTML = "";
+
+  if (!rooms.length) {
+    container.textContent = "Пока нет сохранённых комнат.";
     return;
   }
 
-  rooms.forEach(room => {
-    const item = document.createElement("div");
-    item.className = "room-item";
+  rooms.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "room-item";
 
-    const info = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = room.name || "Комната";
+    const name = document.createElement("strong");
+    name.textContent = item.name || "Комната";
 
-    const small = document.createElement("small");
-    small.textContent = "Создана на этом устройстве";
+    const open = document.createElement("a");
+    open.className = "link-button";
+    open.href = "/?room=" + encodeURIComponent(item.id);
+    open.textContent = "Управление";
 
-    info.append(title,small);
-
-    const actions = document.createElement("div");
-    actions.className = "room-actions";
-
-    const open = document.createElement("button");
-    open.textContent = "Открыть";
-    open.onclick = () => {
-      location.href = "?room=" + encodeURIComponent(room.id);
-    };
+    const viewer = document.createElement("a");
+    viewer.className = "link-button";
+    viewer.href = "/?room=" + encodeURIComponent(item.id) + "&mode=viewer";
+    viewer.textContent = "Ссылка для OBS";
 
     const del = document.createElement("button");
     del.className = "danger";
     del.textContent = "Удалить";
+    del.onclick = () => deleteRoomFromList(item.id);
 
-    del.onclick = async () => {
-      if(!confirm("Точно удалить комнату «" + (room.name || "Комната") + "»?")) return;
+    row.append(name, open, viewer, del);
+    container.appendChild(row);
+  });
+}
 
-      del.disabled = true;
+async function createRoom() {
+  const moderatorName = document.getElementById("moderatorName").value.trim();
+  const roomName = document.getElementById("newRoomName").value.trim();
 
-      try{
-        const ref = db.ref("rooms/" + room.id);
-        const snap = await ref.once("value");
+  if (!moderatorName) {
+    alert("Введи имя модератора.");
+    return;
+  }
 
-        if(!snap.exists()){
-          removeSavedRoom(room.id);
-          renderRoomList();
-          return;
-        }
+  if (!roomName) {
+    alert("Введи название комнаты.");
+    return;
+  }
 
-        if(snap.val().owner !== uid){
-          alert("Ты не являешься владельцем этой комнаты.");
-          del.disabled = false;
-          return;
-        }
+  try {
+    const newRef = db.ref("rooms").push();
 
-        await ref.remove();
-        removeSavedRoom(room.id);
-        renderRoomList();
-      }catch(e){
-        alert("Не удалось удалить комнату: " + e.message);
-        del.disabled = false;
-      }
+    const data = {
+      owner: uid,
+      moderatorName: moderatorName,
+      name: roomName,
+      cells: ["", "", "", "", "", "", "", "", ""],
+      turn: "X",
+      winner: null,
+      winCells: [],
+      draw: false,
+      history: [],
+      createdAt: Date.now()
     };
 
-    actions.append(open,del);
-    item.append(info,actions);
-    list.append(item);
+    await newRef.set(data);
+    saveRoomLocally(newRef.key, roomName);
+
+    location.href = "/?room=" + encodeURIComponent(newRef.key);
+  } catch (error) {
+    alert("Не удалось создать комнату: " + error.message);
+  }
+}
+
+function openRoom(id) {
+  currentRoomId = id;
+  roomRef = db.ref("rooms/" + id);
+
+  document.getElementById("homeArea").classList.add("hidden");
+  document.getElementById("gamePage").classList.remove("hidden");
+
+  roomRef.on("value", snapshot => {
+    if (!snapshot.exists()) {
+      currentRoom = null;
+      document.getElementById("gameArea").classList.add("hidden");
+      showError("Эта комната удалена или больше не существует.");
+      return;
+    }
+
+    currentRoom = snapshot.val();
+    isOwner = currentRoom.owner === uid;
+
+    if (isOwner) {
+      saveRoomLocally(id, currentRoom.name || "Комната");
+    }
+
+    document.getElementById("gameArea").classList.remove("hidden");
+    renderGame();
+  }, error => {
+    showError("Не удалось открыть комнату: " + error.message);
   });
 }
 
-async function createRoom(){
-  const nameInput = prompt(
-    "Введите ваш ник модератора:\nОн станет названием комнаты."
-  );
+function renderGame() {
+  if (!currentRoom) return;
 
-  if(nameInput === null) return;
+  document.getElementById("roomTitle").textContent =
+    currentRoom.name || "Комната";
 
-  const name = nameInput.trim();
+  document.getElementById("moderatorTitle").textContent =
+    currentRoom.moderatorName
+      ? "Модератор: " + currentRoom.moderatorName
+      : "";
 
-  if(!name){
-    alert("Нужно обязательно указать имя модератора!");
-    return;
-  }
+  const cells = currentRoom.cells || Array(9).fill("");
+  const winCells = currentRoom.winCells || [];
 
-  if(name.length > 32){
-    alert("Имя не должно быть длиннее 32 символов.");
-    return;
-  }
+  document.querySelectorAll(".cell").forEach((cell, index) => {
+    const value = cells[index] || "";
+    cell.textContent = value;
+    cell.className = "cell";
 
-  $("createBtn").disabled = true;
-  $("homeStatus").textContent = "Создаём комнату...";
+    if (value === "X") cell.classList.add("x");
+    if (value === "O") cell.classList.add("o");
+    if (winCells.includes(index)) cell.classList.add("winning");
 
-  try{
-    const ref = db.ref("rooms").push();
-    await ref.set(emptyGame(uid,name));
-
-    saveRoom(ref.key,name);
-    location.href = "?room=" + encodeURIComponent(ref.key);
-  }catch(e){
-    $("homeStatus").textContent = "Ошибка создания: " + e.message;
-    $("createBtn").disabled = false;
-  }
-}
-
-function linksSetup(){
-  const base = location.origin + location.pathname;
-  const control = base + "?room=" + encodeURIComponent(roomId);
-  const viewer = base + "?room=" + encodeURIComponent(roomId) + "&mode=viewer";
-
-  $("controlLink").textContent = control;
-  $("viewerLink").textContent = viewer;
-  $("copyControl").onclick = () => copyText(control);
-  $("copyViewer").onclick = () => copyText(viewer);
-}
-
-async function copyText(value){
-  try{
-    await navigator.clipboard.writeText(value);
-    $("roomStatus").textContent = "Ссылка скопирована!";
-  }catch{
-    prompt("Скопируй ссылку:",value);
-  }
-}
-
-function setOwnerLayout(){
-  document.querySelectorAll(".owner-only").forEach(el => {
-    el.classList.toggle("hidden",!isOwner || viewerMode);
+    cell.onclick = () => makeMove(index);
   });
-  $("permissionMessage").classList.toggle("hidden",isOwner || viewerMode);
+
+  const status = document.getElementById("status");
+  const overlay = document.getElementById("resultOverlay");
+  const resultText = document.getElementById("resultText");
+  const rematchText = document.getElementById("rematchText");
+
+  if (currentRoom.winner) {
+    status.textContent = "Победа " + currentRoom.winner + "!";
+    overlay.style.display = "flex";
+    resultText.textContent = "ПОБЕДА " + currentRoom.winner + "!";
+    rematchText.textContent = isOwner && !isViewer
+      ? "Нажми для реванша"
+      : "";
+  } else if (currentRoom.draw) {
+    status.textContent = "Ничья!";
+    overlay.style.display = "flex";
+    resultText.textContent = "НИЧЬЯ!";
+    rematchText.textContent = isOwner && !isViewer
+      ? "Нажми для реванша"
+      : "";
+  } else {
+    overlay.style.display = "none";
+    status.textContent = "Ход: " + (currentRoom.turn || "X");
+  }
+
+  const controls = document.getElementById("gameControls");
+  controls.classList.toggle("hidden", !isOwner || isViewer);
+
+  overlay.onclick = () => {
+    if (isOwner && !isViewer &&
+        (currentRoom.winner || currentRoom.draw)) {
+      newGame();
+    }
+  };
 }
 
-async function renameRoom(){
-  if(!isOwner || !roomData) return;
+function checkWinner(cells) {
+  const lines = [
+    [0,1,2], [3,4,5], [6,7,8],
+    [0,3,6], [1,4,7], [2,5,8],
+    [0,4,8], [2,4,6]
+  ];
 
-  const value = prompt(
-    "Введите новое название комнаты:",
-    roomData.name || ""
-  );
+  for (const line of lines) {
+    const [a,b,c] = line;
+    if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) {
+      return { winner: cells[a], winCells: line };
+    }
+  }
 
-  if(value === null) return;
+  return null;
+}
 
-  const name = value.trim();
+async function makeMove(index) {
+  if (!isOwner || isViewer || !currentRoom) return;
+  if (currentRoom.winner || currentRoom.draw) return;
 
-  if(!name){
+  const cells = [...(currentRoom.cells || Array(9).fill(""))];
+
+  if (cells[index]) return;
+
+  const history = [...(currentRoom.history || [])];
+  history.push({
+    cells: [...cells],
+    turn: currentRoom.turn || "X"
+  });
+
+  cells[index] = currentRoom.turn || "X";
+
+  const result = checkWinner(cells);
+  const draw = !result && cells.every(Boolean);
+
+  const update = {
+    cells,
+    history,
+    turn: currentRoom.turn === "X" ? "O" : "X",
+    winner: result ? result.winner : null,
+    winCells: result ? result.winCells : [],
+    draw
+  };
+
+  try {
+    await roomRef.update(update);
+  } catch (error) {
+    alert("Ошибка сохранения хода: " + error.message);
+  }
+}
+
+async function newGame() {
+  if (!isOwner || isViewer || !currentRoom) return;
+
+  try {
+    await roomRef.update({
+      cells: ["", "", "", "", "", "", "", "", ""],
+      turn: "X",
+      winner: null,
+      winCells: [],
+      draw: false,
+      history: []
+    });
+  } catch (error) {
+    alert("Не удалось начать новую игру: " + error.message);
+  }
+}
+
+async function undoMove() {
+  if (!isOwner || isViewer || !currentRoom) return;
+
+  const history = [...(currentRoom.history || [])];
+
+  if (!history.length) {
+    alert("Нет ходов для отмены.");
+    return;
+  }
+
+  const previous = history.pop();
+
+  try {
+    await roomRef.update({
+      cells: previous.cells,
+      turn: previous.turn,
+      winner: null,
+      winCells: [],
+      draw: false,
+      history
+    });
+  } catch (error) {
+    alert("Не удалось отменить ход: " + error.message);
+  }
+}
+
+async function renameRoom() {
+  if (!isOwner || isViewer || !currentRoom) return;
+
+  const name = prompt("Новое название комнаты:", currentRoom.name || "");
+
+  if (name === null) return;
+
+  const cleanName = name.trim();
+  if (!cleanName) {
     alert("Название не может быть пустым.");
     return;
   }
 
-  if(name.length > 32){
-    alert("Название не должно быть длиннее 32 символов.");
-    return;
-  }
-
-  try{
-    await roomRef.child("name").set(name);
-    saveRoom(roomId,name);
-    $("roomStatus").textContent = "Название комнаты изменено!";
-  }catch(e){
-    $("roomStatus").textContent = "Ошибка переименования: " + e.message;
+  try {
+    await roomRef.child("name").set(cleanName);
+    saveRoomLocally(currentRoomId, cleanName);
+  } catch (error) {
+    alert("Не удалось изменить название: " + error.message);
   }
 }
 
-async function deleteCurrentRoom(){
-  if(!isOwner || !roomRef) return;
+async function deleteCurrentRoom() {
+  if (!isOwner || isViewer || !currentRoom) return;
 
-  const name = roomData?.name || "Комната";
+  if (!confirm("Точно удалить эту комнату?")) return;
 
-  if(!confirm("Удалить комнату «" + name + "» без возможности восстановления?")) return;
-
-  try{
+  try {
     await roomRef.remove();
-    removeSavedRoom(roomId);
-    location.href = location.pathname;
-  }catch(e){
-    $("roomError").textContent = "Не удалось удалить комнату: " + e.message;
+    removeRoomLocally(currentRoomId);
+    location.href = "/";
+  } catch (error) {
+    alert("Не удалось удалить комнату: " + error.message);
   }
 }
 
-function calculateResult(cells){
-  const lines = [
-    [0,1,2],[3,4,5],[6,7,8],
-    [0,3,6],[1,4,7],[2,5,8],
-    [0,4,8],[2,4,6]
-  ];
+async function deleteRoomFromList(id) {
+  if (!confirm("Удалить эту комнату?")) return;
 
-  for(const line of lines){
-    const [a,b,c] = line;
-    if(cells[a] && cells[a] === cells[b] && cells[a] === cells[c]){
-      return {winner:cells[a],winCells:line,draw:false};
-    }
-  }
+  try {
+    const snapshot = await db.ref("rooms/" + id).get();
 
-  if(cells.every(Boolean)){
-    return {winner:"",winCells:[],draw:true};
-  }
-
-  return {winner:"",winCells:[],draw:false};
-}
-
-function renderGame(data){
-  if(!data) return;
-
-  roomData = data;
-  isOwner = data.owner === uid;
-  setOwnerLayout();
-
-  $("roomTitle").textContent = data.name || "XO ARENA";
-  $("roomStatus").textContent = isOwner
-    ? "Вы управляете этой комнатой"
-    : "Режим просмотра";
-
-  $("viewerStatus").textContent = data.winner
-    ? "Победа игрока " + data.winner
-    : data.draw ? "Ничья" : "Ход: " + (data.turn || "X");
-
-  $("playerX").classList.toggle(
-    "active",!data.winner && !data.draw && data.turn === "X"
-  );
-  $("playerO").classList.toggle(
-    "active",!data.winner && !data.draw && data.turn === "O"
-  );
-
-  const board = $("board");
-  board.innerHTML = "";
-
-  const cells = Array.isArray(data.cells)
-    ? data.cells : Array(9).fill("");
-
-  cells.forEach((value,i) => {
-    const cell = document.createElement("div");
-    cell.className = "cell" + (value ? " " + value.toLowerCase() : "");
-
-    if((data.winCells || []).includes(i)){
-      cell.classList.add("win");
-    }
-
-    cell.textContent = value || "";
-
-    if(isOwner && !viewerMode && !data.winner && !data.draw){
-      cell.addEventListener("click",() => makeMove(i));
-    }
-
-    board.appendChild(cell);
-  });
-
-  const finished = !!data.winner || !!data.draw;
-  $("resultOverlay").classList.toggle("hidden",!finished);
-
-  if(finished){
-    $("resultTitle").textContent = data.draw
-      ? "НИЧЬЯ!" : "ПОБЕДА " + data.winner + "!";
-
-    $("resultHint").textContent =
-      isOwner && !viewerMode
-        ? "Нажми для реванша"
-        : "Партия завершена";
-  }
-}
-
-async function makeMove(index){
-  if(!isOwner || !roomData || roomData.winner || roomData.draw) return;
-
-  const cells = [...roomData.cells];
-  if(cells[index]) return;
-
-  const history = [...(roomData.history || [])];
-
-  history.push({
-    cells:[...cells],
-    turn:roomData.turn,
-    winner:roomData.winner || "",
-    winCells:roomData.winCells || [],
-    draw:!!roomData.draw
-  });
-
-  cells[index] = roomData.turn;
-  const result = calculateResult(cells);
-
-  const next = {
-    cells,
-    turn:result.winner || result.draw
-      ? roomData.turn
-      : (roomData.turn === "X" ? "O" : "X"),
-    winner:result.winner,
-    winCells:result.winCells,
-    draw:result.draw,
-    history:history.slice(-30)
-  };
-
-  try{
-    await roomRef.update(next);
-  }catch(e){
-    $("roomStatus").textContent = "Ошибка хода: " + e.message;
-  }
-}
-
-async function newGame(){
-  if(!isOwner) return;
-
-  try{
-    await roomRef.update({
-      cells:Array(9).fill(""),
-      turn:"X",
-      winner:"",
-      winCells:[],
-      draw:false,
-      history:[]
-    });
-  }catch(e){
-    $("roomStatus").textContent = "Ошибка: " + e.message;
-  }
-}
-
-async function undoMove(){
-  if(!isOwner || !roomData) return;
-
-  const history = [...(roomData.history || [])];
-  if(!history.length) return;
-
-  const previous = history.pop();
-
-  try{
-    await roomRef.update({...previous,history});
-  }catch(e){
-    $("roomStatus").textContent = "Ошибка отмены: " + e.message;
-  }
-}
-
-$("createBtn").addEventListener("click",createRoom);
-$("newGame").addEventListener("click",newGame);
-$("undo").addEventListener("click",undoMove);
-$("renameRoom").addEventListener("click",renameRoom);
-$("deleteRoom").addEventListener("click",deleteCurrentRoom);
-
-$("backHome").addEventListener("click",() => {
-  location.href = location.pathname;
-});
-
-$("resultOverlay").addEventListener("click",() => {
-  if(isOwner && !viewerMode) newGame();
-});
-
-async function start(){
-  try{
-    await auth.signInAnonymously();
-    uid = auth.currentUser.uid;
-
-    if(!roomId){
-      showHome();
+    if (!snapshot.exists()) {
+      removeRoomLocally(id);
+      renderMyRooms();
       return;
     }
 
-    showGame();
-    linksSetup();
+    if (snapshot.val().owner !== uid && !isMaster) {
+      alert("Ты не можешь удалить чужую комнату.");
+      return;
+    }
 
-    roomRef = db.ref("rooms/" + roomId);
-
-    roomRef.on("value",snapshot => {
-      if(!snapshot.exists()){
-        $("roomStatus").textContent = "Комната не найдена или удалена.";
-        $("board").innerHTML = "";
-        $("resultOverlay").classList.add("hidden");
-        return;
-      }
-
-      const data = snapshot.val();
-
-      if(!data || !data.owner){
-        $("roomStatus").textContent = "Некорректная комната.";
-        return;
-      }
-
-      if(data.owner === uid){
-        saveRoom(roomId,data.name || "Комната");
-      }
-
-      renderGame(data);
-    },error => {
-      $("roomStatus").textContent = "Ошибка доступа: " + error.message;
-    });
-
-  }catch(e){
-    $("home").classList.remove("hidden");
-    $("homeStatus").textContent = "Ошибка подключения к Firebase: " + e.message;
+    await db.ref("rooms/" + id).remove();
+    removeRoomLocally(id);
+    renderMyRooms();
+  } catch (error) {
+    alert("Ошибка удаления: " + error.message);
   }
 }
 
-start();
+// ПАНЕЛЬ ГЛАВНОГО ВЛАДЕЛЬЦА
+
+function loadAllRooms() {
+  if (!isMaster) return;
+
+  db.ref("rooms").on("value", snapshot => {
+    const container = document.getElementById("allRooms");
+    container.innerHTML = "";
+
+    if (!snapshot.exists()) {
+      container.textContent = "Комнат пока нет.";
+      return;
+    }
+
+    snapshot.forEach(child => {
+      const id = child.key;
+      const room = child.val() || {};
+
+      const row = document.createElement("div");
+      row.className = "room-item";
+
+      const name = document.createElement("strong");
+      name.textContent = room.name || "Без названия";
+
+      const moderator = document.createElement("div");
+      moderator.className = "small";
+      moderator.textContent =
+        "Модератор: " + (room.moderatorName || "Не указан");
+
+      const owner = document.createElement("div");
+      owner.className = "small";
+      owner.textContent = "ID владельца: " + (room.owner || "—");
+
+      const roomId = document.createElement("div");
+      roomId.className = "small";
+      roomId.textContent = "ID комнаты: " + id;
+
+      const open = document.createElement("a");
+      open.className = "link-button";
+      open.href = "/?room=" + encodeURIComponent(id);
+      open.textContent = "Открыть";
+
+      const viewer = document.createElement("a");
+      viewer.className = "link-button";
+      viewer.href = "/?room=" + encodeURIComponent(id) + "&mode=viewer";
+      viewer.textContent = "OBS";
+
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.textContent = "Удалить комнату";
+      del.onclick = () => deleteAnyRoom(id, room.name || "Без названия");
+
+      row.append(name, moderator, owner, roomId, open, viewer, del);
+      container.appendChild(row);
+    });
+  }, error => {
+    document.getElementById("allRooms").textContent =
+      "Не удалось загрузить комнаты: " + error.message;
+  });
+}
+
+async function deleteAnyRoom(id, name) {
+  if (!isMaster) return;
+
+  if (!confirm('Удалить комнату "' + name + '"?')) return;
+
+  try {
+    await db.ref("rooms/" + id).remove();
+    removeRoomLocally(id);
+  } catch (error) {
+    alert("Не удалось удалить комнату: " + error.message);
+  }
+}
+
+async function deleteAllRooms() {
+  if (!isMaster) return;
+
+  const first = confirm(
+    "ВНИМАНИЕ! Удалить ВСЕ комнаты всех модераторов? Это действие нельзя отменить."
+  );
+
+  if (!first) return;
+
+  const second = confirm(
+    "Подтверди ещё раз: действительно удалить все комнаты?"
+  );
+
+  if (!second) return;
+
+  try {
+    await db.ref("rooms").remove();
+    localStorage.removeItem("myXORooms");
+    renderMyRooms();
+    alert("Все комнаты удалены.");
+  } catch (error) {
+    alert("Не удалось удалить комнаты: " + error.message);
+  }
+}
 </script>
 </body>
 </html>
