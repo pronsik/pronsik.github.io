@@ -4,178 +4,335 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XO ARENA</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#080f20;
+  color:#fff;
+  min-height:100vh;
+}
+button,input{font:inherit}
+button{cursor:pointer;border:0}
+.hidden{display:none!important}
+
+#app{
+  width:min(950px,94%);
+  margin:35px auto;
+}
+.logo{
+  text-align:center;
+  font-size:32px;
+  font-weight:900;
+  letter-spacing:3px;
+  margin-bottom:8px;
+}
+.subtitle{
+  text-align:center;
+  color:#91a4c7;
+  margin-bottom:28px;
+}
+.panel{
+  background:#111d35;
+  border:1px solid #263958;
+  border-radius:18px;
+  padding:22px;
+  margin-bottom:18px;
+  box-shadow:0 12px 35px #0004;
+}
+h2{margin:0 0 16px;font-size:21px}
+.muted{color:#91a4c7;font-size:13px}
+button.primary{
+  background:#3678ff;
+  color:white;
+  padding:13px 20px;
+  border-radius:10px;
+  font-weight:bold;
+}
+button.secondary{
+  background:#263958;
+  color:white;
+  padding:12px 18px;
+  border-radius:10px;
+}
+button.danger{
+  background:#9e3449;
+  color:white;
+  padding:12px 18px;
+  border-radius:10px;
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:hover{filter:brightness(1.12)}
+
+.room-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  padding:14px;
+  background:#0b1529;
+  border:1px solid #263958;
+  border-radius:12px;
+  margin-top:10px;
+}
+.room-item small{
+  display:block;
+  color:#91a4c7;
+  margin-top:5px;
+}
+.room-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+#roomScreen{max-width:760px;margin:auto}
+.room-heading{text-align:center;margin-bottom:20px}
+.room-heading h1{margin:0 0 8px;font-size:27px}
+.status{color:#91a4c7;font-size:13px}
+.player-row{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin-bottom:18px;
+}
+.player{
+  background:#172746;
+  border:1px solid #2b4165;
+  border-radius:12px;
+  padding:12px 25px;
+  min-width:110px;
+  text-align:center;
+}
+.player strong{display:block;font-size:23px}
+.player small{color:#91a4c7}
+.player.active{border-color:#4c91ff;background:#1a345e}
+
+.game-panel{
+  background:#111d35;
+  border:1px solid #263958;
+  border-radius:18px;
+  padding:18px;
+}
+#board{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  width:min(100%,390px);
+  margin:auto;
+}
+.cell{
+  aspect-ratio:1;
+  background:rgba(0,0,0,.35);
+  border:1px solid #344665;
+  border-radius:13px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:clamp(48px,12vw,82px);
+  font-weight:900;
+  color:white;
+  cursor:pointer;
+  user-select:none;
+}
+.cell.X{color:#ff5a5a}
+.cell.O{color:#5ac8ff}
+.cell.win{background:rgba(255,190,40,.35);border-color:#ffc84a}
+.cell:disabled{cursor:default}
+.game-status{
+  text-align:center;
+  margin:16px 0 4px;
+  font-weight:bold;
+  font-size:18px;
+}
+.controls{
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:18px;
+}
+.links{
+  display:grid;
+  gap:10px;
+  margin-top:18px;
+}
+.link-line{
+  background:#0b1529;
+  padding:12px;
+  border-radius:10px;
+  overflow-wrap:anywhere;
+  font-size:12px;
+  color:#a9c5ff;
+}
+.link-label{font-size:12px;color:#91a4c7;margin-bottom:5px}
+.result-overlay{
+  position:absolute;
+  inset:0;
+  background:rgba(3,8,19,.83);
+  border-radius:13px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:15px;
+  z-index:2;
+}
+.result-overlay strong{font-size:clamp(20px,5vw,34px)}
+.result-overlay span{font-size:13px;color:#c4d2ed;margin-top:10px}
+.board-wrap{position:relative;width:min(100%,390px);margin:auto}
+.error{color:#ff8794;margin-top:12px;white-space:pre-wrap}
+
+@media(max-width:550px){
+  #app{margin:20px auto}
+  .panel{padding:15px}
+  .room-item{align-items:flex-start;flex-direction:column}
+}
+
+/* OBS viewer */
+body.viewer-mode{
+  background:transparent;
+  min-height:0;
+  overflow:hidden;
+}
+body.viewer-mode #app{
+  width:310px;
+  margin:0;
+}
+body.viewer-mode .logo,
+body.viewer-mode .subtitle,
+body.viewer-mode #homeScreen,
+body.viewer-mode .controls,
+body.viewer-mode .links,
+body.viewer-mode .player-row,
+body.viewer-mode .viewer-status{
+  display:none!important;
+}
+body.viewer-mode #roomScreen{width:310px}
+body.viewer-mode .room-heading{margin:0 0 7px}
+body.viewer-mode .room-heading h1{font-size:15px}
+body.viewer-mode .game-panel{
+  padding:5px;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+}
+body.viewer-mode #board{
+  width:310px;
+  gap:5px;
+}
+body.viewer-mode .cell{
+  border:0;
+  border-radius:8px;
+  background:rgba(0,0,0,.45);
+  font-size:65px;
+}
+body.viewer-mode .cell.win{background:rgba(255,215,0,.55)}
+body.viewer-mode .game-status{display:none}
+body.viewer-mode .board-wrap{width:310px}
+body.viewer-mode .result-overlay{
+  border-radius:8px;
+  background:rgba(0,0,0,.78);
+}
+body.viewer-mode .result-overlay strong{font-size:25px}
+body.viewer-mode .result-overlay span{font-size:12px}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+  <div class="logo">XO ARENA</div>
+  <div class="subtitle">Твоя игровая комната</div>
+
+  <!-- Главная -->
+  <section id="homeScreen">
+    <div class="panel">
+      <h2>Создать комнату</h2>
+      <p class="muted">
+        Создай собственную комнату и получи отдельные ссылки
+        для управления и OBS.
+      </p>
+      <button class="primary" id="createBtn">＋ Создать комнату</button>
+      <div id="homeStatus" class="muted" style="margin-top:12px">
+        Подключение...
+      </div>
+      <div id="homeError" class="error"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Мои комнаты</h2>
+      <div class="muted">
+        Здесь отображаются комнаты, созданные в этом браузере.
+      </div>
+      <div id="roomList"></div>
+    </div>
+  </section>
+
+  <!-- Игровая комната -->
+  <section id="roomScreen" class="hidden">
+    <div class="room-heading">
+      <h1 id="roomName">XO ARENA</h1>
+      <div id="roomStatus" class="status">Подключение...</div>
+    </div>
+
+    <div class="player-row">
+      <div class="player" id="playerX">
+        <strong style="color:#ff5a5a">X</strong>
+        <small>Игрок 1</small>
+      </div>
+      <div class="player" id="playerO">
+        <strong style="color:#5ac8ff">O</strong>
+        <small>Игрок 2</small>
+      </div>
+    </div>
+
+    <div class="game-panel">
+      <div class="board-wrap">
+        <div id="board"></div>
+        <div id="resultOverlay" class="result-overlay hidden">
+          <strong id="resultTitle"></strong>
+          <span id="resultSubtitle"></span>
+        </div>
+      </div>
+
+      <div id="gameStatus" class="game-status">Ход: X</div>
+
+      <div class="controls">
+        <button class="primary" id="newGameBtn">Новая игра</button>
+        <button class="secondary" id="undoBtn">Отменить ход</button>
+      </div>
+
+      <div id="permissionMessage" class="muted" style="text-align:center;margin-top:14px"></div>
+    </div>
+
+    <div class="panel links">
+      <h2>Ссылки комнаты</h2>
+
+      <div>
+        <div class="link-label">Ссылка управления</div>
+        <div class="link-line" id="manageLink"></div>
+        <button class="secondary copyBtn" data-copy="manageLink" style="margin-top:7px">Копировать</button>
+      </div>
+
+      <div>
+        <div class="link-label">Ссылка для OBS</div>
+        <div class="link-line" id="viewerLink"></div>
+        <button class="secondary copyBtn" data-copy="viewerLink" style="margin-top:7px">Копировать</button>
+      </div>
+
+      <button class="secondary" id="homeBtn">← На главную</button>
+    </div>
+
+    <div id="roomError" class="error"></div>
+  </section>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<style>
-:root {
-  --bg:#0b1220; --panel:#121e32; --panel2:#1a2942;
-  --text:#edf4ff; --muted:#91a4c1; --blue:#5ac8ff;
-  --red:#ff5a5a; --gold:rgba(255,215,0,.55);
-}
-*{box-sizing:border-box}
-body{
-  margin:0;min-height:100vh;background:var(--bg);color:var(--text);
-  font-family:Arial,sans-serif;padding:24px;
-}
-button{
-  border:0;border-radius:12px;padding:13px 18px;font-size:15px;
-  font-weight:700;cursor:pointer;color:white;background:#287fc2;
-}
-button:disabled{opacity:.4;cursor:not-allowed}
-button.secondary{background:#293a55}
-button.danger{background:#9e3946}
-button:hover:not(:disabled){filter:brightness(1.13)}
-#app{max-width:760px;margin:0 auto}
-header{text-align:center;margin:10px 0 28px}
-.logo{font-size:34px;font-weight:900;letter-spacing:3px}
-.logo span{color:var(--blue)}
-.subtitle{color:var(--muted);margin-top:7px}
-.panel{
-  background:var(--panel);border:1px solid #263853;border-radius:18px;
-  padding:22px;margin:16px 0;
-}
-h2{font-size:19px;margin:0 0 15px}
-.muted{color:var(--muted);font-size:13px}
-.room-list{display:grid;gap:10px;margin-top:16px}
-.room-item{
-  background:var(--panel2);padding:14px;border-radius:12px;
-  display:flex;justify-content:space-between;align-items:center;gap:12px;
-}
-.room-item small{display:block;color:var(--muted);margin-top:5px}
-.links{display:grid;gap:9px;margin-top:15px}
-.linkline{
-  background:#0b1526;border-radius:10px;padding:11px;
-  overflow-wrap:anywhere;font-size:12px;color:#b9d8f5;
-}
-.linkline button{margin-top:8px;padding:8px 12px;font-size:12px}
-.status{font-size:13px;color:var(--muted);margin:12px 0}
-.players{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.player{
-  background:var(--panel2);border:1px solid #2b3c58;
-  border-radius:14px;padding:14px;text-align:center;
-}
-.player strong{font-size:28px;display:block;margin-bottom:5px}
-.player.x strong{color:var(--red)}
-.player.o strong{color:var(--blue)}
-.player.active{border-color:#6bc9ff;box-shadow:0 0 0 1px #6bc9ff}
-.board-wrap{position:relative;width:min(100%,330px);margin:20px auto}
-.board{
-  display:grid;grid-template-columns:repeat(3,1fr);gap:5px;
-  width:100%;aspect-ratio:1;
-}
-.cell{
-  background:rgba(0,0,0,.35);border:1px solid #2b3d58;
-  border-radius:9px;display:flex;align-items:center;justify-content:center;
-  font-size:clamp(42px,12vw,70px);font-weight:800;cursor:pointer;
-  user-select:none;
-}
-.cell.x{color:var(--red)}
-.cell.o{color:var(--blue)}
-.cell.win{background:var(--gold)}
-.result-overlay{
-  position:absolute;inset:0;border-radius:10px;
-  background:rgba(0,0,0,.78);display:flex;align-items:center;
-  justify-content:center;flex-direction:column;text-align:center;
-  padding:15px;cursor:pointer;
-}
-.result-title{font-size:clamp(22px,6vw,32px);font-weight:900}
-.result-hint{font-size:13px;color:#d4deed;margin-top:12px}
-.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
-.hidden{display:none!important}
-.viewer body{background:transparent}
-body.viewer-mode{background:transparent;padding:0;min-height:0}
-body.viewer-mode #app{width:310px;max-width:310px;margin:0}
-body.viewer-mode header,body.viewer-mode .owner-only,
-body.viewer-mode .players,body.viewer-mode .viewer-status{display:none!important}
-body.viewer-mode .panel{
-  background:transparent;border:0;padding:0;margin:0;
-}
-body.viewer-mode .board-wrap{width:310px;margin:0}
-body.viewer-mode .board{gap:5px}
-body.viewer-mode .cell{
-  background:rgba(0,0,0,.45);border:0;border-radius:5px;
-}
-body.viewer-mode .cell.win{background:var(--gold)}
-body.viewer-mode .result-overlay{
-  background:rgba(0,0,0,.78);border-radius:5px;
-}
-body.viewer-mode .result-hint{display:none}
-.error{color:#ff8585}
-@media(max-width:500px){
-  body{padding:14px}
-  .room-item{align-items:flex-start;flex-direction:column}
-}
-</style>
-</head>
-<body>
-<div id="app">
-  <header>
-    <div class="logo">XO <span>ARENA</span></div>
-    <div class="subtitle">Твоя арена для игры в крестики-нолики</div>
-  </header>
-
-  <main id="home" class="hidden">
-    <section class="panel">
-      <h2>Создать комнату</h2>
-      <p class="muted">Создай отдельную игру и получи личную ссылку управления и ссылку для OBS.</p>
-      <button id="createBtn">＋ Создать комнату</button>
-      <div id="homeStatus" class="status"></div>
-    </section>
-    <section class="panel">
-      <h2>Мои комнаты на этом устройстве</h2>
-      <div id="roomList" class="room-list">
-        <p class="muted">Пока комнат нет.</p>
-      </div>
-    </section>
-  </main>
-
-  <main id="game" class="hidden">
-    <section class="panel">
-      <div class="owner-only">
-        <h2>Комната XO</h2>
-        <div class="muted">Ссылки этой комнаты</div>
-        <div class="links">
-          <div>
-            <div class="muted">Ссылка управления</div>
-            <div id="controlLink" class="linkline"></div>
-            <button class="secondary" id="copyControl">Копировать ссылку управления</button>
-          </div>
-          <div>
-            <div class="muted">Ссылка для OBS</div>
-            <div id="viewerLink" class="linkline"></div>
-            <button class="secondary" id="copyViewer">Копировать OBS-ссылку</button>
-          </div>
-        </div>
-      </div>
-      <div id="roomStatus" class="status">Подключение...</div>
-      <div class="players">
-        <div id="playerX" class="player x"><strong>X</strong><span>Игрок X</span></div>
-        <div id="playerO" class="player o"><strong>O</strong><span>Игрок O</span></div>
-      </div>
-      <div class="board-wrap">
-        <div id="board" class="board"></div>
-        <div id="resultOverlay" class="result-overlay hidden">
-          <div id="resultTitle" class="result-title"></div>
-          <div id="resultHint" class="result-hint"></div>
-        </div>
-      </div>
-      <div class="viewer-status muted" id="viewerStatus"></div>
-      <div class="owner-only controls">
-        <button id="newGame">Новая игра</button>
-        <button id="undo" class="secondary">Отменить ход</button>
-      </div>
-      <div id="permissionMessage" class="muted hidden">
-        Это комната другого модератора. Доступен только просмотр.
-      </div>
-    </section>
-    <div class="controls">
-      <button id="backHome" class="secondary owner-only">На главную</button>
-    </div>
-  </main>
-</div>
 
 <script>
+// ВСТАВЬ СЮДА СВОЙ ПРЕЖНИЙ apiKey
 const firebaseConfig = {
   apiKey: "AIzaSyADCzna-77bSvwF4zTKtjyGLp9xw5WAO7A",
   authDomain: "pronsik-xo.firebaseapp.com",
@@ -188,6 +345,7 @@ const firebaseConfig = {
 };
 
 firebase.initializeApp(firebaseConfig);
+
 const auth = firebase.auth();
 const db = firebase.database();
 
@@ -198,15 +356,22 @@ const viewerMode = params.get("mode") === "viewer";
 
 let uid = null;
 let roomRef = null;
-let roomData = null;
+let currentRoom = null;
 let isOwner = false;
-let ready = false;
+let creating = false;
 
-if (viewerMode) document.body.classList.add("viewer-mode");
+if(viewerMode) document.body.classList.add("viewer-mode");
 
-function emptyGame(owner) {
+const wins = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+function emptyGame(owner,name){
   return {
-    owner,
+    owner: owner,
+    name: name,
     cells: Array(9).fill(""),
     turn: "X",
     winner: "",
@@ -217,239 +382,369 @@ function emptyGame(owner) {
   };
 }
 
-function showHome() {
-  $("home").classList.remove("hidden");
-  $("game").classList.add("hidden");
-  renderRoomList();
+function getSavedRooms(){
+  try{
+    return JSON.parse(localStorage.getItem("xoRooms") || "[]");
+  }catch(e){
+    return [];
+  }
 }
 
-function showGame() {
-  $("home").classList.add("hidden");
-  $("game").classList.remove("hidden");
-  if (viewerMode) document.body.classList.add("viewer-mode");
-}
-
-function getSavedRooms() {
-  try { return JSON.parse(localStorage.getItem("xoRooms") || "[]"); }
-  catch { return []; }
-}
-
-function saveRoom(id) {
+function saveRoom(id,name){
   const rooms = getSavedRooms().filter(r => r.id !== id);
-  rooms.unshift({id, date:Date.now()});
-  localStorage.setItem("xoRooms", JSON.stringify(rooms.slice(0,30)));
+  rooms.unshift({id,name,date:Date.now()});
+  localStorage.setItem("xoRooms",JSON.stringify(rooms.slice(0,30)));
 }
 
-function renderRoomList() {
+function renderRoomList(){
   const list = $("roomList");
+  list.innerHTML = "";
+
   const rooms = getSavedRooms();
-  if (!rooms.length) {
-    list.innerHTML = '<p class="muted">Пока комнат нет.</p>';
+
+  if(!rooms.length){
+    list.innerHTML = '<p class="muted">Пока нет созданных комнат.</p>';
     return;
   }
-  list.innerHTML = "";
+
   rooms.forEach(room => {
     const item = document.createElement("div");
     item.className = "room-item";
+
     const info = document.createElement("div");
-    info.innerHTML = "<strong>Комната " + room.id.slice(-6) +
-      "</strong><small>Создана на этом устройстве</small>";
-    const btn = document.createElement("button");
-    btn.textContent = "Открыть";
-    btn.onclick = () => location.href = "?room=" + encodeURIComponent(room.id);
-    item.append(info,btn);
-    list.appendChild(item);
+    const title = document.createElement("strong");
+    title.textContent = room.name || "Комната";
+
+    const small = document.createElement("small");
+    small.textContent = "Комната " + room.id.slice(-6);
+
+    info.append(title,small);
+
+    const actions = document.createElement("div");
+    actions.className = "room-actions";
+
+    const open = document.createElement("button");
+    open.className = "primary";
+    open.textContent = "Открыть";
+    open.onclick = () => {
+      location.href = "?room=" + encodeURIComponent(room.id);
+    };
+
+    actions.append(open);
+    item.append(info,actions);
+    list.append(item);
   });
 }
 
-async function createRoom() {
+function baseUrl(){
+  return location.origin + location.pathname;
+}
+
+async function createRoom(){
+  if(creating || !uid) return;
+
+  const moderatorName = prompt(
+    "Введите ваш ник модератора:\nОн станет названием комнаты."
+  );
+
+  if(moderatorName === null) return;
+
+  const name = moderatorName.trim();
+
+  if(!name){
+    alert("Введите имя модератора!");
+    return;
+  }
+
+  if(name.length > 32){
+    alert("Имя должно быть не длиннее 32 символов.");
+    return;
+  }
+
+  creating = true;
   $("createBtn").disabled = true;
   $("homeStatus").textContent = "Создаём комнату...";
-  try {
+
+  try{
     const ref = db.ref("rooms").push();
-    await ref.set(emptyGame(uid));
-    saveRoom(ref.key);
+    await ref.set(emptyGame(uid,name));
+
+    saveRoom(ref.key,name);
     location.href = "?room=" + encodeURIComponent(ref.key);
-  } catch (e) {
-    $("homeStatus").textContent = "Не удалось создать комнату: " + e.message;
+  }catch(error){
+    $("homeError").textContent =
+      "Не удалось создать комнату: " + error.message;
+    $("homeStatus").textContent = "Ошибка создания";
+    creating = false;
     $("createBtn").disabled = false;
   }
 }
 
-function linksSetup() {
-  const base = location.origin + location.pathname;
-  const control = base + "?room=" + encodeURIComponent(roomId);
-  const viewer = base + "?room=" + encodeURIComponent(roomId) + "&mode=viewer";
-  $("controlLink").textContent = control;
-  $("viewerLink").textContent = viewer;
-  $("copyControl").onclick = () => copyText(control);
-  $("copyViewer").onclick = () => copyText(viewer);
+function snapshot(data){
+  return {
+    cells: [...(data.cells || Array(9).fill(""))],
+    turn: data.turn || "X",
+    winner: data.winner || "",
+    winCells: [...(data.winCells || [])],
+    draw: !!data.draw
+  };
 }
 
-async function copyText(value) {
-  try {
-    await navigator.clipboard.writeText(value);
-    $("roomStatus").textContent = "Ссылка скопирована!";
-  } catch {
-    $("roomStatus").textContent = "Не удалось скопировать. Выдели ссылку и скопируй вручную.";
-  }
-}
-
-function setOwnerLayout() {
-  document.querySelectorAll(".owner-only").forEach(el => {
-    el.classList.toggle("hidden", !isOwner || viewerMode);
-  });
-  $("permissionMessage").classList.toggle("hidden", isOwner || viewerMode);
-}
-
-function calculateResult(cells) {
-  const lines = [
-    [0,1,2],[3,4,5],[6,7,8],
-    [0,3,6],[1,4,7],[2,5,8],
-    [0,4,8],[2,4,6]
-  ];
-  for (const line of lines) {
-    const [a,b,c] = line;
-    if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) {
-      return {winner:cells[a], winCells:line, draw:false};
-    }
-  }
-  if (cells.every(Boolean)) return {winner:"",winCells:[],draw:true};
-  return {winner:"",winCells:[],draw:false};
-}
-
-function renderGame(data) {
-  if (!data) return;
-  roomData = data;
+function renderGame(data){
+  currentRoom = data;
   isOwner = data.owner === uid;
-  setOwnerLayout();
 
+  $("roomName").textContent = data.name || "XO ARENA";
   $("roomStatus").textContent = isOwner
     ? "Вы управляете этой комнатой"
     : "Режим просмотра";
 
-  $("viewerStatus").textContent = data.winner
-    ? "Победа игрока " + data.winner
-    : data.draw ? "Ничья" : "Ход: " + (data.turn || "X");
+  $("permissionMessage").textContent = isOwner
+    ? "Вы — создатель комнаты. Управление доступно."
+    : "У вас нет прав управления этой комнатой.";
 
-  $("playerX").classList.toggle("active", !data.winner && !data.draw && data.turn === "X");
-  $("playerO").classList.toggle("active", !data.winner && !data.draw && data.turn === "O");
-
+  const cells = data.cells || Array(9).fill("");
   const board = $("board");
   board.innerHTML = "";
-  const cells = Array.isArray(data.cells) ? data.cells : Array(9).fill("");
 
-  cells.forEach((value,i) => {
-    const cell = document.createElement("div");
-    cell.className = "cell" + (value ? " " + value.toLowerCase() : "");
-    if ((data.winCells || []).includes(i)) cell.classList.add("win");
+  cells.forEach((value,index) => {
+    const cell = document.createElement("button");
+    cell.className = "cell" + (value ? " " + value : "");
     cell.textContent = value || "";
-    if (isOwner && !viewerMode && !data.winner && !data.draw) {
-      cell.addEventListener("click", () => makeMove(i));
+    cell.type = "button";
+
+    if((data.winCells || []).includes(index)){
+      cell.classList.add("win");
     }
-    board.appendChild(cell);
+
+    cell.disabled = !isOwner || !!data.winner || !!data.draw || !!value;
+    cell.addEventListener("click",() => play(index));
+
+    board.append(cell);
   });
 
-  const finished = !!data.winner || !!data.draw;
-  $("resultOverlay").classList.toggle("hidden", !finished);
-  if (finished) {
-    $("resultTitle").textContent = data.draw ? "НИЧЬЯ!" : "ПОБЕДА " + data.winner + "!";
-    $("resultHint").textContent = isOwner && !viewerMode
-      ? "Нажми для реванша" : "Партия завершена";
+  $("playerX").classList.toggle("active",data.turn === "X" && !data.winner && !data.draw);
+  $("playerO").classList.toggle("active",data.turn === "O" && !data.winner && !data.draw);
+
+  $("gameStatus").textContent = data.winner
+    ? "Победа: " + data.winner
+    : data.draw
+      ? "Ничья!"
+      : "Ход: " + data.turn;
+
+  $("newGameBtn").disabled = !isOwner;
+  $("undoBtn").disabled = !isOwner || !(data.history || []).length;
+
+  const overlay = $("resultOverlay");
+
+  if(data.winner || data.draw){
+    overlay.classList.remove("hidden");
+    $("resultTitle").textContent = data.winner
+      ? "ПОБЕДА " + data.winner + "!"
+      : "НИЧЬЯ!";
+
+    $("resultSubtitle").textContent = viewerMode
+      ? "Партия завершена"
+      : "Нажми для реванша";
+
+    overlay.onclick = () => {
+      if(isOwner && !viewerMode) newGame();
+    };
+    overlay.style.cursor = isOwner && !viewerMode ? "pointer" : "default";
+  }else{
+    overlay.classList.add("hidden");
+    overlay.onclick = null;
+  }
+
+  if(!viewerMode){
+    const manage = baseUrl() + "?room=" + encodeURIComponent(roomId);
+    const viewer = baseUrl() + "?room=" + encodeURIComponent(roomId) + "&mode=viewer";
+
+    $("manageLink").textContent = manage;
+    $("viewerLink").textContent = viewer;
   }
 }
 
-async function makeMove(index) {
-  if (!isOwner || !roomData || roomData.winner || roomData.draw) return;
-  const cells = [...roomData.cells];
-  if (cells[index]) return;
+async function saveGame(data){
+  if(!isOwner || !roomRef) return;
+  await roomRef.set(data);
+}
 
-  const history = [...(roomData.history || [])];
-  history.push({
-    cells:[...cells],
-    turn:roomData.turn,
-    winner:roomData.winner || "",
-    winCells:roomData.winCells || [],
-    draw:!!roomData.draw
-  });
+async function play(index){
+  if(!isOwner || !currentRoom) return;
 
-  cells[index] = roomData.turn;
-  const result = calculateResult(cells);
+  const data = snapshot(currentRoom);
+  const cells = data.cells;
+
+  if(data.winner || data.draw || cells[index]) return;
+
+  const history = [...(currentRoom.history || [])];
+  history.push(data);
+
+  cells[index] = data.turn;
+
+  let winner = "";
+  let winCells = [];
+
+  for(const line of wins){
+    if(line.every(i => cells[i] === data.turn)){
+      winner = data.turn;
+      winCells = line;
+      break;
+    }
+  }
+
+  const draw = !winner && cells.every(Boolean);
+
   const next = {
+    ...currentRoom,
     cells,
-    turn: result.winner || result.draw
-      ? roomData.turn : (roomData.turn === "X" ? "O" : "X"),
-    winner:result.winner,
-    winCells:result.winCells,
-    draw:result.draw,
-    history:history.slice(-30)
+    turn: winner || draw ? data.turn : (data.turn === "X" ? "O" : "X"),
+    winner,
+    winCells,
+    draw,
+    history
   };
-  try { await roomRef.update(next); }
-  catch(e) { $("roomStatus").textContent = "Ошибка хода: " + e.message; }
+
+  try{
+    await saveGame(next);
+  }catch(error){
+    $("roomError").textContent = "Ошибка хода: " + error.message;
+  }
 }
 
-async function newGame() {
-  if (!isOwner) return;
-  try {
-    await roomRef.update({
-      cells:Array(9).fill(""),
-      turn:"X",winner:"",winCells:[],draw:false,history:[]
-    });
-  } catch(e) { $("roomStatus").textContent = "Ошибка: " + e.message; }
+async function newGame(){
+  if(!isOwner || !currentRoom) return;
+
+  const next = {
+    ...currentRoom,
+    cells: Array(9).fill(""),
+    turn: "X",
+    winner: "",
+    winCells: [],
+    draw: false,
+    history: []
+  };
+
+  try{
+    await saveGame(next);
+  }catch(error){
+    $("roomError").textContent = "Ошибка: " + error.message;
+  }
 }
 
-async function undoMove() {
-  if (!isOwner || !roomData) return;
-  const history = [...(roomData.history || [])];
-  if (!history.length) return;
+async function undo(){
+  if(!isOwner || !currentRoom) return;
+
+  const history = [...(currentRoom.history || [])];
+  if(!history.length) return;
+
   const previous = history.pop();
-  try {
-    await roomRef.update({...previous,history});
-  } catch(e) { $("roomStatus").textContent = "Ошибка отмены: " + e.message; }
+
+  const next = {
+    ...currentRoom,
+    ...previous,
+    history
+  };
+
+  try{
+    await saveGame(next);
+  }catch(error){
+    $("roomError").textContent = "Ошибка отмены: " + error.message;
+  }
 }
 
-$("createBtn").addEventListener("click", createRoom);
-$("newGame").addEventListener("click", newGame);
-$("undo").addEventListener("click", undoMove);
-$("backHome").addEventListener("click", () => location.href = location.pathname);
+async function openRoom(){
+  $("homeScreen").classList.add("hidden");
+  $("roomScreen").classList.remove("hidden");
 
-$("resultOverlay").addEventListener("click", () => {
-  if (isOwner && !viewerMode) newGame();
-});
+  if(viewerMode){
+    $("roomScreen").querySelector(".links").classList.add("hidden");
+  }
 
-async function start() {
-  try {
-    await auth.signInAnonymously();
-    uid = auth.currentUser.uid;
-    ready = true;
+  if(!roomId){
+    $("roomError").textContent = "Не указана комната.";
+    return;
+  }
 
-    if (!roomId) {
-      showHome();
+  roomRef = db.ref("rooms/" + roomId);
+
+  try{
+    const snap = await roomRef.once("value");
+
+    if(!snap.exists()){
+      $("roomError").textContent = "Комната не найдена.";
       return;
     }
 
-    showGame();
-    linksSetup();
-    roomRef = db.ref("rooms/" + roomId);
+    const data = snap.val();
 
-    roomRef.on("value", snapshot => {
-      if (!snapshot.exists()) {
-        $("roomStatus").textContent = "Комната не найдена.";
+    if(data.owner === uid){
+      isOwner = true;
+      saveRoom(roomId,data.name || "Комната");
+    }
+
+    roomRef.on("value",snapshotData => {
+      if(!snapshotData.exists()){
+        $("roomError").textContent = "Комната была удалена.";
         return;
       }
-      const data = snapshot.val();
-      if (!data || !data.owner) {
-        $("roomStatus").textContent = "Некорректная комната.";
-        return;
-      }
-      renderGame(data);
-    }, error => {
-      $("roomStatus").textContent = "Ошибка доступа: " + error.message;
+
+      const room = snapshotData.val();
+      renderGame(room);
+    },error => {
+      $("roomError").textContent = "Ошибка подключения: " + error.message;
     });
 
-  } catch(e) {
-    $("home").classList.remove("hidden");
-    $("homeStatus").textContent = "Ошибка подключения к Firebase: " + e.message;
+  }catch(error){
+    $("roomError").textContent = "Не удалось открыть комнату: " + error.message;
+  }
+}
+
+function copyElement(id){
+  const value = $(id).textContent;
+  if(!value) return;
+
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(value)
+      .then(() => alert("Ссылка скопирована!"))
+      .catch(() => prompt("Скопируйте ссылку:",value));
+  }else{
+    prompt("Скопируйте ссылку:",value);
+  }
+}
+
+$("createBtn").addEventListener("click",createRoom);
+$("newGameBtn").addEventListener("click",newGame);
+$("undoBtn").addEventListener("click",undo);
+
+$("homeBtn").addEventListener("click",() => {
+  location.href = baseUrl();
+});
+
+document.querySelectorAll(".copyBtn").forEach(button => {
+  button.addEventListener("click",() => {
+    copyElement(button.dataset.copy);
+  });
+});
+
+async function start(){
+  $("homeStatus").textContent = "Подключаемся к Firebase...";
+
+  try{
+    const result = await auth.signInAnonymously();
+    uid = result.user.uid;
+
+    if(roomId){
+      await openRoom();
+    }else{
+      $("homeStatus").textContent = "Подключено";
+      renderRoomList();
+    }
+  }catch(error){
+    $("homeStatus").textContent = "Ошибка подключения";
+    $("homeError").textContent = error.message;
+    $("roomError").textContent = error.message;
   }
 }
 
