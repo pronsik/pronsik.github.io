@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -6,15 +7,37 @@
 <title>XO</title>
 
 <style>
+* {
+  box-sizing: border-box;
+}
+
 html, body {
   margin: 0;
   padding: 0;
-  width: 310px;
-  height: 330px;
-  overflow: hidden;
   background: transparent;
   font-family: Arial, sans-serif;
   color: white;
+}
+
+body {
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+/* Игровое поле */
+
+#gameShell {
+  width: 310px;
+  height: 330px;
+  position: relative;
+  flex-shrink: 0;
 }
 
 #status {
@@ -33,6 +56,8 @@ html, body {
 }
 
 .cell {
+  width: 95px;
+  height: 95px;
   background: rgba(0,0,0,.45);
   border-radius: 7px;
   display: flex;
@@ -40,7 +65,6 @@ html, body {
   align-items: center;
   font-size: 65px;
   font-weight: bold;
-  cursor: pointer;
   user-select: none;
 }
 
@@ -48,12 +72,131 @@ html, body {
 .cell.o { color: #5ac8ff; }
 .cell.win { background: rgba(255,215,0,.55); }
 
+/* Затемнение после окончания */
+
+#finishOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,.48);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  z-index: 5;
+}
+
+#finishOverlay.visible {
+  display: flex;
+}
+
+#finishText {
+  color: white;
+  font-size: 21px;
+  font-weight: bold;
+  font-style: italic;
+  text-align: center;
+  text-shadow: 0 2px 5px black;
+  padding: 15px;
+}
+
+/* Панель управления */
+
+#controls {
+  width: 310px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px;
+  background: rgba(0,0,0,.72);
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 12px;
+}
+
+#controls h3 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  text-align: center;
+}
+
+.controlButton {
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  background: rgba(255,255,255,.13);
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.controlButton:hover {
+  background: rgba(255,255,255,.23);
+}
+
+.controlButton:active {
+  transform: scale(.98);
+}
+
+/* Режим OBS */
+
+body.viewer {
+  width: 310px;
+  height: 330px;
+}
+
+body.viewer #app {
+  width: 310px;
+  height: 330px;
+  gap: 0;
+}
+
+body.viewer #controls {
+  display: none;
+}
+
+body.viewer #finishOverlay {
+  pointer-events: none;
+}
+
+body.viewer #finishText {
+  display: none;
+}
+
+/* Режим владельца */
+
+body.owner {
+  width: 100%;
+  min-height: 100vh;
+  overflow: auto;
+}
+
+body.owner #app {
+  min-height: 100vh;
+  padding: 20px;
+}
 </style>
 </head>
 
 <body>
-<div id="status">Подключение...</div>
-<div id="board"></div>
+<div id="app">
+
+  <div id="gameShell">
+    <div id="status">Подключение...</div>
+    <div id="board"></div>
+
+    <div id="finishOverlay">
+      <div id="finishText">Нажми для реванша</div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <h3>Управление XO</h3>
+    <button class="controlButton" id="newGame">↻ Новая игра</button>
+    <button class="controlButton" id="undo">↶ Отменить ход</button>
+  </div>
+
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -77,8 +220,10 @@ const auth = firebase.auth();
 const db = firebase.database();
 const gameRef = db.ref("games/xo");
 
-const params = new URLSearchParams(location.search);
-const viewer = params.get("mode") === "viewer";
+const OWNER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
+const viewer = new URLSearchParams(location.search).get("mode") === "viewer";
+
+document.body.classList.add(viewer ? "viewer" : "owner");
 
 let game = {
   cells: Array(9).fill(""),
@@ -88,9 +233,11 @@ let game = {
 };
 
 let history = [];
+let isOwner = false;
 
 const board = document.getElementById("board");
 const status = document.getElementById("status");
+const overlay = document.getElementById("finishOverlay");
 
 function render() {
   board.innerHTML = "";
@@ -108,10 +255,6 @@ function render() {
       cell.classList.add("win");
     }
 
-    if (!viewer) {
-      cell.addEventListener("click", () => makeMove(i));
-    }
-
     board.appendChild(cell);
   });
 
@@ -122,6 +265,8 @@ function render() {
   } else {
     status.textContent = "Ход: " + game.turn;
   }
+
+  overlay.classList.toggle("visible", !!game.winner);
 }
 
 function checkWinner(cells) {
@@ -134,8 +279,13 @@ function checkWinner(cells) {
   for (const line of lines) {
     const [a,b,c] = line;
 
-    if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) {
-      return { winner: cells[a], winCells: line };
+    if (cells[a] &&
+        cells[a] === cells[b] &&
+        cells[a] === cells[c]) {
+      return {
+        winner: cells[a],
+        winCells: line
+      };
     }
   }
 
@@ -143,7 +293,7 @@ function checkWinner(cells) {
 }
 
 function saveGame() {
-  if (viewer) return;
+  if (!isOwner) return;
 
   gameRef.set(game).catch(error => {
     console.error(error);
@@ -152,7 +302,7 @@ function saveGame() {
 }
 
 function makeMove(i) {
-  if (viewer || game.cells[i] || game.winner) return;
+  if (!isOwner || game.cells[i] || game.winner) return;
 
   history.push(JSON.parse(JSON.stringify(game)));
 
@@ -165,6 +315,7 @@ function makeMove(i) {
     game.winCells = result.winCells;
   } else if (game.cells.every(Boolean)) {
     game.winner = "draw";
+    game.winCells = [];
   } else {
     game.turn = game.turn === "X" ? "O" : "X";
   }
@@ -174,7 +325,7 @@ function makeMove(i) {
 }
 
 function resetGame() {
-  if (viewer) return;
+  if (!isOwner) return;
 
   history.push(JSON.parse(JSON.stringify(game)));
 
@@ -190,30 +341,39 @@ function resetGame() {
 }
 
 function undo() {
-  if (viewer || !history.length) return;
+  if (!isOwner || !history.length) return;
 
   game = history.pop();
   render();
   saveGame();
 }
 
-document.addEventListener("keydown", event => {
-  if (viewer) return;
-
-  if (event.key.toLowerCase() === "r") resetGame();
-  if (event.key.toLowerCase() === "u") undo();
+overlay.addEventListener("click", () => {
+  if (isOwner && game.winner) {
+    resetGame();
+  }
 });
 
-document.addEventListener("contextmenu", event => {
-  if (viewer) return;
-  event.preventDefault();
-  resetGame();
+board.addEventListener("click", event => {
+  if (!isOwner || game.winner) return;
+
+  const cell = event.target.closest(".cell");
+  if (!cell) return;
+
+  const index = [...board.children].indexOf(cell);
+  if (index >= 0) makeMove(index);
 });
+
+document.getElementById("newGame").addEventListener("click", resetGame);
+document.getElementById("undo").addEventListener("click", undo);
 
 auth.signInAnonymously()
   .then(() => {
-    if (!viewer && auth.currentUser.uid !== "tInFWOAhW7akV3TCKcTUgxNv7yp2") {
+    isOwner = auth.currentUser.uid === OWNER_UID;
+
+    if (!viewer && !isOwner) {
       status.textContent = "Нет доступа к управлению";
+      document.getElementById("controls").style.display = "none";
       return;
     }
 
@@ -227,11 +387,14 @@ auth.signInAnonymously()
           winner: data.winner || "",
           winCells: Array.isArray(data.winCells) ? data.winCells : []
         };
-      } else if (!viewer) {
+      } else if (isOwner) {
         saveGame();
       }
 
       render();
+    }, error => {
+      console.error(error);
+      status.textContent = "Ошибка чтения Firebase";
     });
   })
   .catch(error => {
