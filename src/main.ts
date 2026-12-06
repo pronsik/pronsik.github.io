@@ -107,10 +107,29 @@ async function createLobby(): Promise<void> {
     owner: uid, ownerName, name, createdAt: now, lastUsedAt: now,
     selectedGame, status: "waiting"
   };
-  await update(ref(db), {
-    [`lobbies/${key}`]: lobby,
-    [`userLobbies/${uid}/${key}`]: true
-  });
+  // Пишем два пути отдельно: так Firebase покажет, какое именно правило
+  // запрещает запись, вместо общей ошибки для multi-location update.
+  try {
+    await set(ref(db, `lobbies/${key}`), lobby);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("PERMISSION_DENIED")) {
+      throw new Error("Firebase запретил запись в /lobbies. Опубликуй актуальные Rules из database.rules.json в Firebase Console → Realtime Database → Rules.");
+    }
+    throw error;
+  }
+
+  try {
+    await set(ref(db, `userLobbies/${uid}/${key}`), true);
+  } catch (error) {
+    // Не оставляем комнату-сироту, если индекс пользователя недоступен.
+    try { await remove(ref(db, `lobbies/${key}`)); } catch { /* правила могут запретить очистку */ }
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("PERMISSION_DENIED")) {
+      throw new Error("Комната создана, но Firebase запретил запись в /userLobbies. Опубликуй актуальные Rules из database.rules.json в Firebase Console → Realtime Database → Rules.");
+    }
+    throw error;
+  }
   location.href = `?lobby=${encodeURIComponent(key)}`;
 }
 
