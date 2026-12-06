@@ -1,0 +1,31 @@
+{
+  "rules": {
+    "games": {
+      "xo": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2'"
+      }
+    },
+    "rooms": {
+      ".read": "auth != null && auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2'",
+      ".write": "auth != null && auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2'",
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2' || ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid))",
+        "owner": {
+          ".validate": "newData.isString() && newData.val() === (data.exists() ? data.val() : auth.uid)"
+        }
+      }
+    },
+    "lobbies": {
+      "$lobbyId": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid || auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2')",
+        "guestUid": {
+          ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || data.val() === auth.uid || auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2')",
+          ".validate": "newData.isString()"
+        }
+      }
+    }
+  }
+}
