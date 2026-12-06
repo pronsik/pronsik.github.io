@@ -85,7 +85,11 @@ function renderHome(): void {
       </section>
       ${uid === MASTER_UID ? `<section class="panel"><h2>Панель владельца</h2><div id="allRooms">Загрузка комнат…</div></section>` : ""}
     </main>`;
-  document.querySelector<HTMLButtonElement>("#create")!.onclick = () => void createLobby();
+  document.querySelector<HTMLButtonElement>("#create")!.onclick = () => {
+    void createLobby().catch(error => {
+      alert("Не удалось создать лобби: " + (error instanceof Error ? error.message : String(error)));
+    });
+  };
   void loadMyRooms();
   if (uid === MASTER_UID) void loadAllRooms();
 }
