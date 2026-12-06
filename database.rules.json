@@ -25,6 +25,13 @@
           ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || data.val() === auth.uid || auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2')",
           ".validate": "newData.isString()"
         }
+      },
+      ".read": "auth != null && auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2'"
+    },
+    "userLobbies": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2')",
+        ".write": "auth != null && (auth.uid === $uid || auth.uid === 'tInFWOAhW7akV3TCKcTUgxNv7yp2')"
       }
     }
   }
