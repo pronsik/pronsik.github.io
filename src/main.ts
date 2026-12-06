@@ -1,5 +1,8 @@
 import "./style.css";
-import { ref, get, set, update, onValue, runTransaction, serverTimestamp } from "firebase/database";
+import {
+  ref, get, set, update, onValue,
+  runTransaction, push, remove
+} from "firebase/database";
 import { db, ensureSignedIn } from "./firebase";
 
 const MASTER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
@@ -85,8 +88,8 @@ async function createLobby(): Promise<void> {
   const ownerName = (document.querySelector<HTMLInputElement>("#ownerName")!.value || "").trim();
   const name = (document.querySelector<HTMLInputElement>("#lobbyName")!.value || "").trim();
   if (!ownerName || !name) return alert("Заполни имя модератора и название комнаты.");
-  const newRef = ref(db, "lobbies");
-  const { key } = await import("firebase/database").then(m => m.push(newRef));
+  const newRef = push(ref(db, "lobbies"));
+  const key = newRef.key;
   if (!key) throw new Error("Не удалось создать ID комнаты");
   const now = Date.now();
   const lobby: Lobby = {
