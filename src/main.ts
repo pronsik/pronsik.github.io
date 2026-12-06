@@ -72,6 +72,12 @@ function renderHome(): void {
         <h2>Создать лобби</h2>
         <label>Имя модератора<input id="ownerName" maxlength="32" placeholder="Например, Alex"></label>
         <label>Название комнаты<input id="lobbyName" maxlength="48" placeholder="Комната стрима"></label>
+        <label>Игра
+          <select id="selectedGame">
+            <option value="xo">Крестики-нолики (XO)</option>
+            <option value="battleship">Морской бой</option>
+          </select>
+        </label>
         <button id="create" class="primary">Создать лобби</button>
       </section>
       <section class="panel">
@@ -88,46 +94,57 @@ async function createLobby(): Promise<void> {
   const ownerName = (document.querySelector<HTMLInputElement>("#ownerName")!.value || "").trim();
   const name = (document.querySelector<HTMLInputElement>("#lobbyName")!.value || "").trim();
   if (!ownerName || !name) return alert("Заполни имя модератора и название комнаты.");
+  const selectedGame = document.querySelector<HTMLSelectElement>("#selectedGame")!.value as Lobby["selectedGame"];
   const newRef = push(ref(db, "lobbies"));
   const key = newRef.key;
   if (!key) throw new Error("Не удалось создать ID комнаты");
   const now = Date.now();
   const lobby: Lobby = {
     owner: uid, ownerName, name, createdAt: now, lastUsedAt: now,
-    selectedGame: "battleship", status: "waiting"
+    selectedGame, status: "waiting"
   };
-  await set(ref(db, `lobbies/${key}`), lobby);
+  await update(ref(db), {
+    [`lobbies/${key}`]: lobby,
+    [`userLobbies/${uid}/${key}`]: true
+  });
   location.href = `?lobby=${encodeURIComponent(key)}`;
 }
 
 async function loadMyRooms(): Promise<void> {
-  const snap = await get(ref(db, "lobbies"));
   const node = document.querySelector<HTMLDivElement>("#myRooms");
   if (!node) return;
-  const rows: string[] = [];
-  snap.forEach(child => {
-    const room = child.val() as Lobby;
-    if (room.owner === uid) {
-      rows.push(`<article class="room">
-        <b>${escapeHtml(room.name)}</b><small>Модератор: ${escapeHtml(room.ownerName)}</small>
+  node.textContent = "Загрузка…";
+  try {
+    const indexSnap = await get(ref(db, `userLobbies/${uid}`));
+    const ids = indexSnap.exists() ? Object.keys(indexSnap.val() as Record<string, boolean>) : [];
+    const rooms = await Promise.all(ids.map(async id => {
+      const snap = await get(ref(db, `lobbies/${id}`));
+      return snap.exists() ? { id, room: snap.val() as Lobby } : null;
+    }));
+    const rows = rooms.filter((item): item is { id: string; room: Lobby } => !!item && item.room.owner === uid)
+      .map(({ id, room }) => `<article class="room">
+        <b>${escapeHtml(room.name)}</b><small>Игра: ${room.selectedGame === "xo" ? "Крестики-нолики" : "Морской бой"}</small>
+        <small>Модератор: ${escapeHtml(room.ownerName)}</small>
         <small>Последнее использование: ${formatDate(room.lastUsedAt)}</small>
-        <a class="button" href="?lobby=${encodeURIComponent(child.key!)}">Открыть управление</a>
-        <button data-copy-invite="${child.key}">Скопировать приглашение</button>
-        <button data-copy-obs="${child.key}">Скопировать OBS</button>
+        <a class="button" href="?lobby=${encodeURIComponent(id)}">Открыть управление</a>
+        <button data-copy-invite="${id}">Скопировать приглашение</button>
+        <button data-copy-obs="${id}">Скопировать OBS</button>
       </article>`);
-    }
-  });
-  node.innerHTML = rows.join("") || "<p>У тебя пока нет лобби.</p>";
-  node.querySelectorAll<HTMLButtonElement>("[data-copy-invite]").forEach(b =>
-    b.onclick = () => copyText(makeLink("invite", b.dataset.copyInvite!)));
-  node.querySelectorAll<HTMLButtonElement>("[data-copy-obs]").forEach(b =>
-    b.onclick = () => copyText(makeLink("obs", b.dataset.copyObs!)));
+    node.innerHTML = rows.join("") || "<p>У тебя пока нет лобби.</p>";
+    node.querySelectorAll<HTMLButtonElement>("[data-copy-invite]").forEach(b =>
+      b.onclick = () => copyText(makeLink("invite", b.dataset.copyInvite!)));
+    node.querySelectorAll<HTMLButtonElement>("[data-copy-obs]").forEach(b =>
+      b.onclick = () => copyText(makeLink("obs", b.dataset.copyObs!)));
+  } catch (error) {
+    node.innerHTML = `<p class="error">Не удалось загрузить комнаты: ${escapeHtml(error instanceof Error ? error.message : String(error))}</p>`;
+  }
 }
 
 async function loadAllRooms(): Promise<void> {
-  const snap = await get(ref(db, "lobbies"));
   const node = document.querySelector<HTMLDivElement>("#allRooms");
   if (!node) return;
+  try {
+  const snap = await get(ref(db, "lobbies"));
   const rows: string[] = [];
   snap.forEach(child => {
     const room = child.val() as Lobby;
@@ -141,12 +158,18 @@ async function loadAllRooms(): Promise<void> {
   node.innerHTML = rows.join("") || "<p>Лобби пока не созданы.</p>";
   node.querySelectorAll<HTMLButtonElement>("[data-delete-lobby]").forEach(b =>
     b.onclick = () => void deleteLobby(b.dataset.deleteLobby!));
+  } catch (error) {
+    node.innerHTML = `<p class="error">Не удалось загрузить все комнаты: ${escapeHtml(error instanceof Error ? error.message : String(error))}</p>`;
+  }
 }
 
 async function deleteLobby(id: string): Promise<void> {
   if (uid !== MASTER_UID && activeLobby?.owner !== uid) return;
   if (!confirm("Удалить это лобби и его данные?")) return;
-  await import("firebase/database").then(m => m.remove(ref(db, `lobbies/${id}`)));
+  await update(ref(db), {
+    [`lobbies/${id}`]: null,
+    [`userLobbies/${activeLobby?.owner || uid}/${id}`]: null
+  });
   if (!lobbyId) {
     await loadAllRooms();
     await loadMyRooms();
