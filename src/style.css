@@ -9,3 +9,6 @@ label{display:block;margin:12px 0;color:#cbd6e5}input{display:block;width:100%;m
 code{display:block;white-space:normal;overflow-wrap:anywhere;padding:10px;background:#101827;border-radius:8px;color:#b9ddff}
 .overlay{width:min(600px,96vw);margin:12px auto;padding:18px;border-radius:14px;background:rgba(12,22,37,.92);text-align:center}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stats>div{background:#1b2a40;padding:15px;border-radius:10px}.stats strong{display:block;font-size:34px;margin:10px}.stats small{display:block;color:#aab8ca}
+
+label select{display:block;width:100%;margin-top:7px;padding:12px;border-radius:8px;border:1px solid #40516b;background:#101827;color:white;font-size:16px}
+.error{color:#ff9b9b}
