@@ -66,7 +66,10 @@ function formatDate(value?: number): string {
 async function start(): Promise<void> {
   app.innerHTML = `<main class="wrap"><section class="panel">Подключение к Firebase…</section></main>`;
   try {
-    uid = await Promise.race([\n      ensureSignedIn(),\n      new Promise<string>((_, reject) => setTimeout(() => reject(new Error("Firebase не ответил за 15 секунд. Проверь подключение к интернету и доступность анонимной авторизации в Firebase Console.")), 15000))\n    ]);
+    uid = await Promise.race([
+      ensureSignedIn(),
+      new Promise<string>((_, reject) => setTimeout(() => reject(new Error("Firebase не ответил за 15 секунд. Проверь подключение к интернету и доступность анонимной авторизации в Firebase Console.")), 15000))
+    ]);
     if (obsId) {
       watchLobby(obsId, true);
     } else if (inviteId) {
@@ -348,6 +351,31 @@ function makeFleet(): number[][] {
 function createBattleshipState(difficulty: BattleDifficulty, now = Date.now()): BattleshipState {
   return { phase: "playing", difficulty, playerShips: makeFleet(), aiShips: makeFleet(), playerShots: [], aiShots: [], turn: "player", winner: "", updatedAt: now };
 }
+function normalizeBattleshipState(raw: unknown, difficulty: BattleDifficulty = "easy"): BattleshipState {
+  const value = raw && typeof raw === "object" ? raw as Partial<BattleshipState> : {};
+  const validShips = (ships: unknown): ships is number[][] =>
+    Array.isArray(ships) && ships.length === FLEET.length &&
+    ships.every((ship, i) => Array.isArray(ship) && ship.length === FLEET[i] &&
+      ship.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 100));
+  const validShots = (shots: unknown): shots is string[] =>
+    Array.isArray(shots) && shots.every(cell =>
+      (typeof cell === "string" || typeof cell === "number") &&
+      Number.isInteger(Number(cell)) && Number(cell) >= 0 && Number(cell) < 100);
+  const safeDifficulty: BattleDifficulty =
+    value.difficulty === "medium" || value.difficulty === "hard" || value.difficulty === "easy"
+      ? value.difficulty : difficulty;
+  return {
+    phase: value.phase === "finished" ? "finished" : "playing",
+    difficulty: safeDifficulty,
+    playerShips: validShips(value.playerShips) ? value.playerShips : makeFleet(),
+    aiShips: validShips(value.aiShips) ? value.aiShips : makeFleet(),
+    playerShots: validShots(value.playerShots) ? value.playerShots.map(String) : [],
+    aiShots: validShots(value.aiShots) ? value.aiShots.map(String) : [],
+    turn: value.turn === "ai" ? "ai" : "player",
+    winner: value.winner === "player" || value.winner === "ai" ? value.winner : "",
+    updatedAt: typeof value.updatedAt === "number" ? value.updatedAt : Date.now()
+  };
+}
 function shotResult(ships: number[][], shots: string[], cell: number): string {
   if (!ships.some(ship => ship.includes(cell))) return "miss";
   const ship = ships.find(ship => ship.includes(cell))!;
@@ -417,7 +445,7 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
   const invite = makeLink("invite", activeLobbyId);
   const obs = makeLink("obs", activeLobbyId);
   const gameState: XOState = room.selectedGame === "xo" ? (room.gameState as XOState || { board: Array(9).fill(""), turn: "X", winner: "", moves: 0, updatedAt: 0 }) : ({ } as XOState);
-  const battleState = room.selectedGame === "battleship" ? (room.gameState as BattleshipState || createBattleshipState(room.aiDifficulty || "easy")) : null;
+  const battleState = room.selectedGame === "battleship" ? normalizeBattleshipState(room.gameState, room.aiDifficulty || "easy") : null;
   if (readOnly) {
     document.body.classList.add("obs-page");
     if (room.selectedGame === "xo") {
