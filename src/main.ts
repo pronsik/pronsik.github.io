@@ -7,6 +7,18 @@ import { db, ensureSignedIn } from "./firebase";
 
 const MASTER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
 type XOState = { board: ("" | "X" | "O")[]; turn: "X" | "O"; winner: "" | "X" | "O" | "draw"; moves: number; updatedAt: number };
+type BattleDifficulty = "easy" | "medium" | "hard";
+type BattleshipState = {
+  phase: "playing" | "finished";
+  difficulty: BattleDifficulty;
+  playerShips: number[][];
+  aiShips: number[][];
+  playerShots: string[];
+  aiShots: string[];
+  turn: "player" | "ai";
+  winner: "" | "player" | "ai";
+  updatedAt: number;
+};
 type Lobby = {
   owner: string;
   ownerName: string;
@@ -18,7 +30,7 @@ type Lobby = {
   selectedGame: "xo" | "battleship";
   accessMode?: "obs-only" | "two-player";
   status: "waiting" | "playing" | "finished";
-  gameState?: XOState;
+  gameState?: XOState | BattleshipState;
 };
 let uid = "";
 let activeLobbyId = "";
@@ -88,29 +100,33 @@ function renderHome(): void {
     if (!ownerName || !name) return alert("Заполни имя модератора и название комнаты.");
     const modal = document.createElement("div");
     modal.className = "modal-backdrop";
-    modal.innerHTML = "<section class='modal-card'><button class='modal-close' id='closeMode'>×</button><div class='section-kicker'>ШАГ 2 · ВЫБОР РЕЖИМА</div><h2>Во что играем?</h2><p class='muted'>Выбери игру и формат комнаты.</p><div class='game-options'><button type='button' class='game-option selected' data-game='xo'><span class='game-emoji'>✕ ○</span><strong>Крестики-нолики</strong><small>Для стрима и игры на двоих</small></button><button type='button' class='game-option' data-game='battleship'><span class='game-emoji'>⚓</span><strong>Морской бой</strong><small>Классическая игра на двоих</small></button></div><div id='xoModes' class='mode-options'><div class='section-kicker'>ФОРМАТ КОМНАТЫ</div><label class='mode-option'><input type='radio' name='xoMode' value='obs-only' checked><span><b>Одиночная — только OBS</b><small>Без приглашения второго игрока.</small></span></label><label class='mode-option'><input type='radio' name='xoMode' value='two-player'><span><b>На двоих</b><small>Создатель и один приглашённый игрок.</small></span></label></div><p id='battleNote' class='mode-note' hidden>Морской бой рассчитан на двух игроков.</p><button id='confirmMode' class='primary create-button'>Создать комнату →</button></section>";
+    modal.innerHTML = "<section class='modal-card'><button class='modal-close' id='closeMode'>×</button><div class='section-kicker'>ШАГ 2 · ВЫБОР РЕЖИМА</div><h2>Во что играем?</h2><p class='muted'>Выбери игру и формат комнаты.</p><div class='game-options'><button type='button' class='game-option selected' data-game='xo'><span class='game-emoji'>✕ ○</span><strong>Крестики-нолики</strong><small>Для стрима и игры на двоих</small></button><button type='button' class='game-option' data-game='battleship'><span class='game-emoji'>⚓</span><strong>Морской бой</strong><small>Классическая игра на двоих</small></button></div><div id='xoModes' class='mode-options'><div class='section-kicker'>ФОРМАТ КОМНАТЫ</div><label class='mode-option'><input type='radio' name='xoMode' value='obs-only' checked><span><b>Одиночная — только OBS</b><small>Без приглашения второго игрока.</small></span></label><label class='mode-option'><input type='radio' name='xoMode' value='two-player'><span><b>На двоих</b><small>Создатель и один приглашённый игрок.</small></span></label></div><div id='battleModes' class='mode-options' hidden><div class='section-kicker'>РЕЖИМ МОРСКОГО БОЯ</div><label class='mode-option'><input type='radio' name='battleMode' value='ai' checked><span><b>Против ИИ</b><small>Играешь против компьютера.</small></span></label><label class='mode-option'><input type='radio' name='battleMode' value='two-player' disabled><span><b>На двоих</b><small>Сетевой режим — скоро появится.</small></span></label><div class='section-kicker'>СЛОЖНОСТЬ</div><label class='mode-option'><input type='radio' name='aiDifficulty' value='easy' checked><span><b>Лёгкая</b><small>Случайные выстрелы.</small></span></label><label class='mode-option'><input type='radio' name='aiDifficulty' value='medium'><span><b>Средняя</b><small>После попадания проверяет соседние клетки.</small></span></label><label class='mode-option'><input type='radio' name='aiDifficulty' value='hard'><span><b>Сложная</b><small>Ищет вероятные линии кораблей и добивает цель.</small></span></label></div><p id='battleNote' class='mode-note' hidden>Выбери режим и сложность компьютера.</p><button id='confirmMode' class='primary create-button'>Создать комнату →</button></section>";
     document.body.appendChild(modal);
     let game: Lobby["selectedGame"] = "xo";
     const modeBox = modal.querySelector<HTMLDivElement>("#xoModes")!;
     const note = modal.querySelector<HTMLParagraphElement>("#battleNote")!;
+    const battleModes = modal.querySelector<HTMLDivElement>("#battleModes")!;
     modal.querySelectorAll<HTMLButtonElement>("[data-game]").forEach(button => button.onclick = () => {
       game = button.dataset.game as Lobby["selectedGame"];
       modal.querySelectorAll("[data-game]").forEach(item => item.classList.toggle("selected", item === button));
       modeBox.hidden = game !== "xo";
+      battleModes.hidden = game !== "battleship";
       note.hidden = game !== "battleship";
     });
     modal.querySelector<HTMLButtonElement>("#closeMode")!.onclick = () => modal.remove();
     modal.querySelector<HTMLButtonElement>("#confirmMode")!.onclick = () => {
-      const mode = game === "xo" ? (modal.querySelector<HTMLInputElement>("input[name='xoMode']:checked")?.value || "obs-only") : "two-player";
+      const mode = game === "xo" ? (modal.querySelector<HTMLInputElement>("input[name='xoMode']:checked")?.value || "obs-only") : "obs-only";
+      const battleMode = modal.querySelector<HTMLInputElement>("input[name='battleMode']:checked")?.value || "ai";
+      const difficulty = (modal.querySelector<HTMLInputElement>("input[name='aiDifficulty']:checked")?.value || "easy") as BattleDifficulty;
       modal.remove();
-      void createLobby(game, mode as "obs-only" | "two-player").catch(error => alert("Не удалось создать лобби: " + (error instanceof Error ? error.message : String(error))));
+      void createLobby(game, mode as "obs-only" | "two-player", battleMode as "ai" | "two-player", difficulty).catch(error => alert("Не удалось создать лобби: " + (error instanceof Error ? error.message : String(error))));
     };
   };
   void loadMyRooms();
   if (uid === MASTER_UID) void loadAllRooms();
 }
 
-async function createLobby(selectedGame: Lobby["selectedGame"], accessMode: "obs-only" | "two-player"): Promise<void> {
+async function createLobby(selectedGame: Lobby["selectedGame"], accessMode: "obs-only" | "two-player", battleMode: "ai" | "two-player" = "ai", difficulty: BattleDifficulty = "easy"): Promise<void> {
   const ownerName = (document.querySelector<HTMLInputElement>("#ownerName")!.value || "").trim();
   const name = (document.querySelector<HTMLInputElement>("#lobbyName")!.value || "").trim();
   if (!ownerName || !name) return alert("Заполни имя модератора и название комнаты.");
@@ -120,8 +136,9 @@ async function createLobby(selectedGame: Lobby["selectedGame"], accessMode: "obs
   const now = Date.now();
   const lobby: Lobby = {
     owner: uid, ownerName, name, createdAt: now, lastUsedAt: now,
-    selectedGame, accessMode, status: "waiting",
-    ...(selectedGame === "xo" ? { gameState: { board: Array(9).fill(""), turn: "X" as const, winner: "" as const, moves: 0, updatedAt: now } } : {})
+    selectedGame, accessMode, battleMode, aiDifficulty: difficulty, status: "waiting",
+    ...(selectedGame === "xo" ? { gameState: { board: Array(9).fill(""), turn: "X" as const, winner: "" as const, moves: 0, updatedAt: now } } : {}),
+    ...(selectedGame === "battleship" ? { gameState: createBattleshipState(difficulty, now) } : {})
   };
   // Пишем два пути отдельно: так Firebase покажет, какое именно правило
   // запрещает запись, вместо общей ошибки для multi-location update.
@@ -294,20 +311,112 @@ function xoStatus(state: XOState): string {
   if (state.winner) return "Победа: " + (state.winner === "X" ? "❌ Крестики" : "⭕ Нолики");
   return "Сейчас ходят: " + (state.turn === "X" ? "❌ Крестики" : "⭕ Нолики");
 }
-function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: boolean): void {
+
+const FLEET = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1];
+function neighbors(index: number): number[] {
+  const x = index % 10, y = Math.floor(index / 10), out: number[] = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && nx < 10 && ny >= 0 && ny < 10 && (dx || dy)) out.push(ny * 10 + nx);
+  }
+  return out;
+}
+function makeFleet(): number[][] {
+  const occupied = new Set<number>(), ships: number[][] = [];
+  for (const length of FLEET) {
+    let placed = false;
+    for (let attempt = 0; attempt < 300 && !placed; attempt++) {
+      const horizontal = Math.random() < .5, x = Math.floor(Math.random() * (horizontal ? 11 - length : 10));
+      const y = Math.floor(Math.random() * (horizontal ? 10 : 11 - length));
+      const cells = Array.from({length}, (_, i) => (y + (horizontal ? 0 : i)) * 10 + x + (horizontal ? i : 0));
+      if (cells.some(c => occupied.has(c) || neighbors(c).some(n => occupied.has(n)))) continue;
+      cells.forEach(c => occupied.add(c)); ships.push(cells); placed = true;
+    }
+    if (!placed) return makeFleet();
+  }
+  return ships;
+}
+function createBattleshipState(difficulty: BattleDifficulty, now = Date.now()): BattleshipState {
+  return { phase: "playing", difficulty, playerShips: makeFleet(), aiShips: makeFleet(), playerShots: [], aiShots: [], turn: "player", winner: "", updatedAt: now };
+}
+function shotResult(ships: number[][], shots: string[], cell: number): string {
+  if (!ships.some(ship => ship.includes(cell))) return "miss";
+  const ship = ships.find(ship => ship.includes(cell))!;
+  return ship.every(c => shots.includes(String(c))) ? "sunk" : "hit";
+}
+function allSunk(ships: number[][], shots: string[]): boolean {
+  return ships.every(ship => ship.every(cell => shots.includes(String(cell))));
+}
+function chooseAiShot(state: BattleshipState): number {
+  const used = new Set(state.aiShots.map(Number));
+  const available = Array.from({length: 100}, (_, i) => i).filter(i => !used.has(i));
+  const hits = state.aiShots.map(Number).filter(i => shotResult(state.playerShips, state.aiShots, i) !== "miss");
+  if (state.difficulty !== "easy" && hits.length) {
+    const candidates = hits.flatMap(neighbors).filter(i => !used.has(i));
+    if (candidates.length) return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+  if (state.difficulty === "hard") {
+    const parity = available.filter(i => ((i % 10) + Math.floor(i / 10)) % 2 === 0);
+    if (parity.length) return parity[Math.floor(Math.random() * parity.length)];
+  }
+  return available[Math.floor(Math.random() * available.length)];
+}
+async function fireAt(cell: number): Promise<void> {
+  if (!activeLobby || activeLobby.selectedGame !== "battleship" || activeLobby.owner !== uid) return;
+  await runTransaction(ref(db, "lobbies/" + activeLobbyId + "/gameState"), (raw: BattleshipState | null) => {
+    if (!raw || raw.phase !== "playing" || raw.turn !== "player" || raw.playerShots.includes(String(cell))) return;
+    const state: BattleshipState = {...raw, playerShots: [...raw.playerShots, String(cell)], updatedAt: Date.now()};
+    if (allSunk(state.aiShips, state.playerShots)) return {...state, phase: "finished", winner: "player"};
+    state.turn = "ai";
+    const aiCell = chooseAiShot(state);
+    state.aiShots = [...state.aiShots, String(aiCell)];
+    if (allSunk(state.playerShips, state.aiShots)) return {...state, phase: "finished", winner: "ai", turn: "player"};
+    state.turn = "player";
+    return state;
+  });
+}
+async function resetBattleship(): Promise<void> {
+  if (!activeLobby || activeLobby.owner !== uid) return;
+  const difficulty = activeLobby.aiDifficulty || "easy";
+  await set(ref(db, "lobbies/" + activeLobbyId + "/gameState"), createBattleshipState(difficulty));
+}
+function battleGrid(ships: number[][], shots: string[], isTarget: boolean, interactive: boolean): string {
+  const shipCells = new Set(ships.flat());
+  const shotSet = new Set(shots.map(Number));
+  return '<div class="battle-grid">' + Array.from({length:100}, (_, cell) => {
+    const hit = shotSet.has(cell), occupied = shipCells.has(cell);
+    const sunk = occupied && hit && ships.find(ship => ship.includes(cell))!.every(c => shotSet.has(c));
+    const cls = hit ? (occupied ? "hit" : "miss") : (!isTarget && occupied ? "ship" : "");
+    const content = hit ? (occupied ? (sunk ? "✹" : "×") : "·") : (!isTarget && occupied ? "▰" : "");
+    return interactive && isTarget
+      ? '<button class="battle-cell ' + cls + '" data-fire="' + cell + '"' + (hit ? " disabled" : "") + '>' + content + '</button>'
+      : '<div class="battle-cell ' + cls + '">' + content + '</div>';
+  }).join("") + '</div>';
+}
+function battleStatus(state: BattleshipState): string {
+  if (state.winner === "player") return "Победа! Все корабли противника потоплены.";
+  if (state.winner === "ai") return "Компьютер победил. Попробуй ещё раз!";
+  return state.turn === "player" ? "Твой ход — выбери клетку на поле противника." : "Компьютер думает…";
+}
+function battleStats(state: BattleshipState): string {
+  const sunkPlayer = state.playerShips.filter(ship => ship.every(c => state.aiShots.includes(String(c)))).length;
+  const sunkAi = state.aiShips.filter(ship => ship.every(c => state.playerShots.includes(String(c)))).length;
+  return '<p class="battle-stats">Потоплено: ты — ' + sunkAi + '/10 · ИИ — ' + sunkPlayer + '/10</p>';
+}
+\nfunction renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: boolean): void {
   const invite = makeLink("invite", activeLobbyId);
   const obs = makeLink("obs", activeLobbyId);
-  const gameState: XOState = room.gameState || { board: Array(9).fill(""), turn: "X", winner: "", moves: 0, updatedAt: 0 };
+  const gameState: XOState = room.selectedGame === "xo" ? (room.gameState as XOState || { board: Array(9).fill(""), turn: "X", winner: "", moves: 0, updatedAt: 0 }) : ({ } as XOState);
+  const battleState = room.selectedGame === "battleship" ? (room.gameState as BattleshipState || createBattleshipState(room.aiDifficulty || "easy")) : null;
   if (readOnly) {
     document.body.classList.add("obs-page");
     if (room.selectedGame === "xo") {
       app.innerHTML = '<main class="overlay xo-overlay"><h2>' + escapeHtml(room.name) + '</h2><p class="overlay-game">КРЕСТИКИ-НОЛИКИ</p>' +
         xoBoardHtml(gameState, false) + '<p class="overlay-status">' + xoStatus(gameState) + '</p><small>Ходов: ' + gameState.moves + ' · OBS</small></main>';
     } else {
-      app.innerHTML = '<main class="overlay"><h2>' + escapeHtml(room.name) + '</h2><p class="overlay-game">МОРСКОЙ БОЙ</p>' +
-        '<div class="stats"><div><b>' + escapeHtml(room.ownerName || "Игрок 1") + '</b><strong>—</strong><small>Кораблей потоплено</small></div>' +
-        '<div><b>' + escapeHtml(room.guestName || "Игрок 2") + '</b><strong>—</strong><small>Кораблей потоплено</small></div></div>' +
-        '<p class="overlay-status">' + (room.status === "waiting" ? "Ожидание второго игрока" : "Матч: " + room.status) + '</p><small>OBS · обновляется при изменении комнаты</small></main>';
+      app.innerHTML = '<main class="overlay battle-overlay"><h2>' + escapeHtml(room.name) + '</h2><p class="overlay-game">МОРСКОЙ БОЙ · ПРОТИВ ИИ</p>' +
+        '<p class="overlay-status">' + battleStatus(battleState!) + '</p>' + battleStats(battleState!) +
+        '<div class="battle-boards"><section><b>ТВОЁ ПОЛЕ</b>' + battleGrid(battleState!.playerShips, battleState!.aiShots, false, false) + '</section><section><b>ПОЛЕ ПРОТИВНИКА</b>' + battleGrid(battleState!.aiShips, battleState!.playerShots, true, false) + '</section></div><small>OBS · прозрачный фон</small></main>';
     }
     return;
   }
@@ -324,7 +433,10 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
     (room.selectedGame === "xo" ? '<p class="overlay-status">' + xoStatus(gameState) + '</p>' + xoBoardHtml(gameState, true) +
       '<p>Ходов: ' + gameState.moves + '</p>' + (isOwner ? '<button id="resetXO" class="primary">Начать заново</button>' : '') +
       (room.accessMode === "obs-only" ? '<p class="muted">В одиночном режиме модератор по очереди ставит X и O.</p>' : '') :
-      '<p>Игровое поле «Морского боя» ещё не подключено.</p>') + '</section>' +
+      '<p class="notice">Режим: против компьютера · сложность: ' + ({easy:"лёгкая",medium:"средняя",hard:"сложная"}[room.aiDifficulty || "easy"]) + '</p>' +
+      '<p class="overlay-status">' + battleStatus(battleState!) + '</p>' + battleStats(battleState!) +
+      '<div class="battle-boards"><section><b>ТВОЁ ПОЛЕ</b>' + battleGrid(battleState!.playerShips, battleState!.aiShots, false, false) + '</section><section><b>ПОЛЕ ПРОТИВНИКА</b>' + battleGrid(battleState!.aiShips, battleState!.playerShots, true, isOwner && battleState!.turn === "player" && !battleState!.winner) + '</section></div>' +
+      (isOwner ? '<button id="resetBattle" class="primary">Новая игра</button>' : '') ) + '</section>' +
     (isOwner ? '<section class="panel"><button id="delete" class="danger">Удалить лобби</button></section>' : '<p class="muted">Ты подключён как второй игрок. Управление лобби доступно создателю.</p>') + '</main>';
   const copyInvite = document.querySelector<HTMLButtonElement>("#copyInvite");
   if (copyInvite) copyInvite.onclick = () => copyText(invite);
@@ -334,6 +446,11 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
   });
   const reset = document.querySelector<HTMLButtonElement>("#resetXO");
   if (reset) reset.onclick = () => void resetXO();
+  document.querySelectorAll<HTMLButtonElement>("[data-fire]").forEach(button => {
+    button.onclick = () => void fireAt(Number(button.dataset.fire));
+  });
+  const resetBattle = document.querySelector<HTMLButtonElement>("#resetBattle");
+  if (resetBattle) resetBattle.onclick = () => void resetBattleship();
   const del = document.querySelector<HTMLButtonElement>("#delete");
   if (del) del.onclick = () => void deleteLobby(activeLobbyId);
 }
