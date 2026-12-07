@@ -403,7 +403,8 @@ function battleStats(state: BattleshipState): string {
   const sunkAi = state.aiShips.filter(ship => ship.every(c => state.playerShots.includes(String(c)))).length;
   return '<p class="battle-stats">Потоплено: ты — ' + sunkAi + '/10 · ИИ — ' + sunkPlayer + '/10</p>';
 }
-\nfunction renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: boolean): void {
+
+function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: boolean): void {
   const invite = makeLink("invite", activeLobbyId);
   const obs = makeLink("obs", activeLobbyId);
   const gameState: XOState = room.selectedGame === "xo" ? (room.gameState as XOState || { board: Array(9).fill(""), turn: "X", winner: "", moves: 0, updatedAt: 0 }) : ({ } as XOState);
