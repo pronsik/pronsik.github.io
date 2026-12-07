@@ -29,6 +29,8 @@ type Lobby = {
   guestName?: string;
   selectedGame: "xo" | "battleship";
   accessMode?: "obs-only" | "two-player";
+  battleMode?: "ai" | "two-player";
+  aiDifficulty?: BattleDifficulty;
   status: "waiting" | "playing" | "finished";
   gameState?: XOState | BattleshipState;
 };
