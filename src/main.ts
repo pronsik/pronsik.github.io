@@ -15,6 +15,7 @@ type Lobby = {
   guestUid?: string;
   guestName?: string;
   selectedGame: "xo" | "battleship";
+  accessMode?: "obs-only" | "two-player";
   status: "waiting" | "playing" | "finished";
 };
 let uid = "";
@@ -271,8 +272,7 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
     <header><h1>${escapeHtml(room.name)}</h1><p>Создатель: ${escapeHtml(room.ownerName)}</p></header>
     <section class="panel">
       <h2>Ссылки комнаты</h2>
-      <p>Приглашение для второго игрока</p><code>${escapeHtml(invite)}</code>
-      <button id="copyInvite">Скопировать приглашение</button>
+      ${room.accessMode === "obs-only" ? `<p class="notice">Одиночная комната — приглашение второго игрока отключено.</p>` : `<p>Приглашение для второго игрока</p><code>${escapeHtml(invite)}</code><button id="copyInvite">Скопировать приглашение</button>`}
       <p>OBS — только просмотр</p><code>${escapeHtml(obs)}</code>
       <button id="copyObs">Скопировать OBS-ссылку</button>
     </section>
@@ -289,7 +289,8 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
     </section>
     ${isOwner ? `<section class="panel"><button id="delete" class="danger">Удалить лобби</button></section>` : `<p class="muted">Ты подключён как второй игрок. Управление лобби доступно создателю.</p>`}
   </main>`;
-  document.querySelector<HTMLButtonElement>("#copyInvite")!.onclick = () => copyText(invite);
+  const copyInvite = document.querySelector<HTMLButtonElement>("#copyInvite");
+  if (copyInvite) copyInvite.onclick = () => copyText(invite);
   document.querySelector<HTMLButtonElement>("#copyObs")!.onclick = () => copyText(obs);
   const del = document.querySelector<HTMLButtonElement>("#delete");
   if (del) del.onclick = () => void deleteLobby(activeLobbyId);
