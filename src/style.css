@@ -88,3 +88,20 @@ body.obs-page .overlay{background:rgba(12,22,37,.92);border:1px solid #344d70}
 .battle-overlay .battle-cell.hit{background:rgba(140,51,68,.95)}
 .battle-overlay .battle-cell.miss{background:rgba(32,61,89,.95)}
 @media(max-width:620px){.battle-boards{grid-template-columns:1fr;gap:12px}.battle-grid{max-width:340px}.battle-overlay{padding:12px}}
+
+
+/* Battleship: connected hull-like ship silhouettes and placement controls */
+.placement-panel{max-width:620px;margin-inline:auto}
+.placement-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.placement-grid .battle-cell{cursor:pointer;min-height:0}
+.battle-cell.ship{position:relative;background:linear-gradient(180deg,#9bb7cb 0%,#557a98 28%,#345773 70%,#213e59 100%);border-color:#b4d0e2;box-shadow:inset 0 2px 3px rgba(255,255,255,.32),inset 0 -3px 4px rgba(0,0,0,.35);color:transparent}
+.battle-cell.ship.horizontal{border-radius:3px}
+.battle-cell.ship.horizontal.ship-start{border-radius:13px 3px 3px 13px}
+.battle-cell.ship.horizontal.ship-end{border-radius:3px 13px 13px 3px}
+.battle-cell.ship.vertical{border-radius:3px}
+.battle-cell.ship.vertical.ship-start{border-radius:13px 13px 3px 3px}
+.battle-cell.ship.vertical.ship-end{border-radius:3px 3px 13px 13px}
+.battle-cell.ship::after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#c9e2ef;box-shadow:0 0 3px rgba(0,0,0,.5);opacity:.85}
+.battle-cell.hit{background:linear-gradient(135deg,#d95b67,#792638);border-color:#ff9aa5}
+.battle-cell.sunk{background:linear-gradient(135deg,#55202b,#2a1118);border-color:#ff687a}
+@media(max-width:620px){.placement-grid{max-width:340px}}
