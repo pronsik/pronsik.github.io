@@ -214,8 +214,8 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
   if (battleState && !readOnly && isOwner) scheduleAiTurn(battleState);
   if (readOnly) {
     document.body.classList.add("obs-page");
-    if (room.selectedGame === "xo") app.innerHTML = '<main class="overlay xo-overlay"><h2>' + escapeHtml(room.name) + '</h2><p class="overlay-game">КРЕСТИКИ-НОЛИКИ</p>' + xoBoardHtml(gameState, false) + '<p class="overlay-status">' + xoStatus(gameState) + '</p><small>Ходов: ' + gameState.moves + ' · OBS</small></main>';
-    else app.innerHTML = '<main class="overlay battle-overlay"><h2>' + escapeHtml(room.name) + '</h2><p class="overlay-game">МОРСКОЙ БОЙ · ПРОТИВ ИИ</p><p class="overlay-status">' + battleStatus(battleState!) + '</p>' + battleStats(battleState!) + '<div class="battle-boards"><section><b>ТВОЁ ПОЛЕ</b>' + battleGrid(battleState!.playerShips, battleState!.aiShots, false, false) + '</section><section><b>ПОЛЕ ПРОТИВНИКА</b>' + battleGrid(battleState!.aiShips, battleState!.playerShots, true, false) + '</section></div><small>OBS · прозрачный фон</small></main>';
+    if (room.selectedGame === "xo") app.innerHTML = '<main class="overlay xo-overlay obs-game-only" aria-label="Крестики-нолики">' + xoBoardHtml(gameState, false) + '</main>';
+    else app.innerHTML = '<main class="overlay battle-overlay obs-game-only" aria-label="Морской бой"><div class="battle-boards"><section aria-label="Твоё поле">' + battleGrid(battleState!.playerShips, battleState!.aiShots, false, false) + '</section><section aria-label="Поле противника">' + battleGrid(battleState!.aiShips, battleState!.playerShots, true, false) + '</section></div></main>';
     return;
   }
   document.body.classList.remove("obs-page");
