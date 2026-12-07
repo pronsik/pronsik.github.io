@@ -33,7 +33,7 @@ let stopLobbyListener: (() => void) | null = null;
 let placementHorizontal = true;
 let aiTurnTimer: ReturnType<typeof setTimeout> | null = null;
 let aiTurnScheduledKey = "";
-const AI_THINK_DELAY_MS = 2400;
+const AI_THINK_DELAY_MS = 3000;
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 const params = new URLSearchParams(location.search);
