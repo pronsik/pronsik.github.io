@@ -114,3 +114,20 @@ body.obs-page .overlay{background:rgba(12,22,37,.92);border:1px solid #344d70}
 @keyframes shot-impact{0%{transform:scale(.72);filter:brightness(1.8)}55%{transform:scale(1.16);filter:brightness(1.35)}100%{transform:scale(1);filter:brightness(1)}}
 @keyframes shot-hit{0%{transform:scale(.7);box-shadow:0 0 0 0 rgba(255,104,122,.8)}45%{transform:scale(1.2);box-shadow:0 0 0 7px rgba(255,104,122,.22)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,104,122,0)}}
 @keyframes shot-miss{0%{transform:scale(.7);box-shadow:0 0 0 0 rgba(122,190,255,.65)}50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(122,190,255,.18)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(122,190,255,0)}}
+
+
+/* OBS: прозрачный холст, только игровое поле без панели и подписей */
+html:has(body.obs-page),body.obs-page{background:transparent!important;background-color:transparent!important;margin:0!important;padding:0!important;min-height:0!important;width:max-content;height:max-content;overflow:hidden}
+body.obs-page #app{display:inline-block;width:max-content;min-width:0;margin:0;padding:0;background:transparent!important}
+body.obs-page .overlay.obs-game-only{display:block;width:max-content;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;text-align:center}
+body.obs-page .obs-game-only .xo-board{margin:0;gap:7px}
+body.obs-page .obs-game-only .xo-cell{background:rgba(18,34,55,.82);border:1px solid rgba(139,181,225,.72);box-shadow:0 2px 8px rgba(0,0,0,.22)}
+body.obs-page .battle-overlay.obs-game-only{width:max-content;padding:0}
+body.obs-page .obs-game-only .battle-boards{display:flex;align-items:flex-start;gap:12px;margin:0}
+body.obs-page .obs-game-only .battle-boards section{width:min(39vw,390px);min-width:0}
+body.obs-page .obs-game-only .battle-grid{width:100%;max-width:none;margin:0;gap:2px}
+body.obs-page .obs-game-only .battle-cell{background:rgba(16,35,59,.78);border-color:rgba(105,145,185,.7)}
+body.obs-page .obs-game-only .battle-cell.ship{background:linear-gradient(180deg,rgba(155,183,203,.94),rgba(52,87,115,.94));border-color:rgba(180,208,226,.9)}
+body.obs-page .obs-game-only .battle-cell.hit{background:rgba(140,51,68,.94)}
+body.obs-page .obs-game-only .battle-cell.miss{background:rgba(32,61,89,.82)}
+@media(max-width:620px){body.obs-page .obs-game-only .battle-boards{gap:7px}body.obs-page .obs-game-only .battle-boards section{width:46vw}body.obs-page .obs-game-only .battle-grid{gap:1px}}
