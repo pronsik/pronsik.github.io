@@ -464,8 +464,15 @@ function battleGrid(ships: number[][], shots: string[], isTarget: boolean, inter
     const hit = shotSet.has(cell), occupied = shipCells.has(cell);
     const ship = occupied ? ships.find(item => item.includes(cell)) : undefined;
     const sunk = !!ship && hit && ship.every(c => shotSet.has(c));
-    const cls = hit ? (occupied ? "hit" : "miss") : (!isTarget && occupied ? "ship" : "");
-    const content = hit ? (occupied ? (sunk ? "✹" : "×") : "·") : (!isTarget && occupied ? "⚓" : "");
+    let shipShape = "";
+    if (ship) {
+      const horizontal = ship.length < 2 || Math.floor(ship[0] / 10) === Math.floor(ship[1] / 10);
+      const position = ship.indexOf(cell);
+      shipShape = " ship " + (horizontal ? "horizontal" : "vertical") +
+        (position === 0 ? " ship-start" : position === ship.length - 1 ? " ship-end" : " ship-middle");
+    }
+    const cls = hit ? (occupied ? "hit" + (sunk ? " sunk" : "") : "miss") : (!isTarget && occupied ? shipShape : "");
+    const content = hit ? (occupied ? (sunk ? "✹" : "×") : "·") : "";
     return interactive && isTarget
       ? '<button class="battle-cell ' + cls + '" data-fire="' + cell + '"' + (hit ? " disabled" : "") + '>' + content + '</button>'
       : '<div class="battle-cell ' + cls + '">' + content + '</div>';
@@ -474,6 +481,7 @@ function battleGrid(ships: number[][], shots: string[], isTarget: boolean, inter
 function battleStatus(state: BattleshipState): string {
   if (state.winner === "player") return "Победа! Все корабли противника потоплены.";
   if (state.winner === "ai") return "Компьютер победил. Попробуй ещё раз!";
+  if (state.phase === "placing") return "Модератор расставляет корабли.";
   return state.turn === "player" ? "Твой ход — выбери клетку на поле противника." : "Компьютер думает…";
 }
 function battleStats(state: BattleshipState): string {
