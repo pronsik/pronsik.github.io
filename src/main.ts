@@ -6,6 +6,7 @@ import {
 import { db, ensureSignedIn } from "./firebase";
 
 const MASTER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
+type XOState = { board: ("" | "X" | "O")[]; turn: "X" | "O"; winner: "" | "X" | "O" | "draw"; moves: number; updatedAt: number };
 type Lobby = {
   owner: string;
   ownerName: string;
@@ -17,6 +18,7 @@ type Lobby = {
   selectedGame: "xo" | "battleship";
   accessMode?: "obs-only" | "two-player";
   status: "waiting" | "playing" | "finished";
+  gameState?: XOState;
 };
 let uid = "";
 let activeLobbyId = "";
@@ -118,7 +120,8 @@ async function createLobby(selectedGame: Lobby["selectedGame"], accessMode: "obs
   const now = Date.now();
   const lobby: Lobby = {
     owner: uid, ownerName, name, createdAt: now, lastUsedAt: now,
-    selectedGame, accessMode, status: "waiting"
+    selectedGame, accessMode, status: "waiting",
+    ...(selectedGame === "xo" ? { gameState: { board: Array(9).fill(""), turn: "X" as const, winner: "" as const, moves: 0, updatedAt: now } } : {})
   };
   // Пишем два пути отдельно: так Firebase покажет, какое именно правило
   // запрещает запись, вместо общей ошибки для multi-location update.
@@ -254,49 +257,85 @@ function watchLobby(id: string, readOnly: boolean): void {
   }, error => renderError(error.message));
 }
 
+function xoWinner(board: ("" | "X" | "O")[]): "" | "X" | "O" | "draw" {
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (const [a,b,c] of lines) if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+  return board.every(Boolean) ? "draw" : "";
+}
+async function makeXOMove(index: number, isOwner: boolean, isGuest: boolean): Promise<void> {
+  const room = activeLobby;
+  if (!room || room.selectedGame !== "xo") return;
+  const solo = room.accessMode === "obs-only";
+  await runTransaction(ref(db, "lobbies/" + activeLobbyId + "/gameState"), (current: XOState | null) => {
+    if (!current || current.winner || current.board[index]) return;
+    if (solo ? !isOwner : (current.turn === "X" ? !isOwner : !isGuest)) return;
+    const board = [...current.board];
+    board[index] = current.turn;
+    const winner = xoWinner(board);
+    return { board, turn: current.turn === "X" ? "O" : "X", winner, moves: current.moves + 1, updatedAt: Date.now() };
+  });
+}
+async function resetXO(): Promise<void> {
+  if (!activeLobby || activeLobby.selectedGame !== "xo") return;
+  await set(ref(db, "lobbies/" + activeLobbyId + "/gameState"), {
+    board: Array(9).fill(""), turn: "X", winner: "", moves: 0, updatedAt: Date.now()
+  });
+}
+function xoBoardHtml(state: XOState, interactive: boolean): string {
+  return '<div class="xo-board">' + state.board.map((cell, index) =>
+    interactive
+      ? '<button class="xo-cell" data-xo-cell="' + index + '"' + (cell || state.winner ? " disabled" : "") + '>' + (cell || "") + '</button>'
+      : '<div class="xo-cell">' + (cell || "") + '</div>'
+  ).join("") + '</div>';
+}
+function xoStatus(state: XOState): string {
+  if (state.winner === "draw") return "Ничья";
+  if (state.winner) return "Победа: " + (state.winner === "X" ? "❌ Крестики" : "⭕ Нолики");
+  return "Сейчас ходят: " + (state.turn === "X" ? "❌ Крестики" : "⭕ Нолики");
+}
 function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: boolean): void {
   const invite = makeLink("invite", activeLobbyId);
   const obs = makeLink("obs", activeLobbyId);
+  const gameState: XOState = room.gameState || { board: Array(9).fill(""), turn: "X", winner: "", moves: 0, updatedAt: 0 };
   if (readOnly) {
-    app.innerHTML = `<main class="overlay">
-      <h2>${escapeHtml(room.name)}</h2><p>${room.selectedGame === "battleship" ? "МОРСКОЙ БОЙ" : "КРЕСТИКИ-НОЛИКИ"}</p>
-      <div class="stats"><div><b>${room.ownerName ? escapeHtml(room.ownerName) : "Игрок 1"}</b><strong>—</strong><small>${room.selectedGame === "battleship" ? "Кораблей потоплено" : "Игрок · создатель"}</small></div>
-      ${room.accessMode === "obs-only" ? "" : `<div><b>${room.guestName ? escapeHtml(room.guestName) : "Игрок 2"}</b><strong>—</strong><small>${room.selectedGame === "battleship" ? "Кораблей потоплено" : "Второй игрок"}</small></div>`}</div>
-      <p>${room.accessMode === "obs-only" ? "Одиночный режим · OBS" : room.status === "waiting" ? "Ожидание второго игрока" : "Матч: " + room.status}</p>
-      <small>OBS · обновляется при изменении комнаты</small>
-    </main>`;
+    document.body.classList.add("obs-page");
+    if (room.selectedGame === "xo") {
+      app.innerHTML = '<main class="overlay xo-overlay"><h2>' + escapeHtml(room.name) + '</h2><p class="overlay-game">КРЕСТИКИ-НОЛИКИ</p>' +
+        xoBoardHtml(gameState, false) + '<p class="overlay-status">' + xoStatus(gameState) + '</p><small>Ходов: ' + gameState.moves + ' · OBS</small></main>';
+    } else {
+      app.innerHTML = '<main class="overlay"><h2>' + escapeHtml(room.name) + '</h2><p class="overlay-game">МОРСКОЙ БОЙ</p>' +
+        '<div class="stats"><div><b>' + escapeHtml(room.ownerName || "Игрок 1") + '</b><strong>—</strong><small>Кораблей потоплено</small></div>' +
+        '<div><b>' + escapeHtml(room.guestName || "Игрок 2") + '</b><strong>—</strong><small>Кораблей потоплено</small></div></div>' +
+        '<p class="overlay-status">' + (room.status === "waiting" ? "Ожидание второго игрока" : "Матч: " + room.status) + '</p><small>OBS · обновляется при изменении комнаты</small></main>';
+    }
     return;
   }
-  app.innerHTML = `<main class="wrap">
-    <a href="${location.pathname}">← Все комнаты</a>
-    <header><h1>${escapeHtml(room.name)}</h1><p>Создатель: ${escapeHtml(room.ownerName)}</p></header>
-    <section class="panel">
-      <h2>Ссылки комнаты</h2>
-      ${room.accessMode === "obs-only" ? `<p class="notice">Одиночная комната — приглашение второго игрока отключено.</p>` : `<p>Приглашение для второго игрока</p><code>${escapeHtml(invite)}</code><button id="copyInvite">Скопировать приглашение</button>`}
-      <p>OBS — только просмотр</p><code>${escapeHtml(obs)}</code>
-      <button id="copyObs">Скопировать OBS-ссылку</button>
-    </section>
-    <section class="panel">
-      <h2>Игроки</h2>
-      <p>Создатель: ${escapeHtml(room.ownerName)}</p>
-      ${room.accessMode === "obs-only" ? `<p class="notice">Одиночный режим — второй игрок не требуется.</p>` : `<p>Второй игрок: ${room.guestUid ? escapeHtml(room.guestName || "Подключён") : "Ожидаем приглашённого"}</p>`}
-      <p>Последняя активность: ${formatDate(room.lastUsedAt)}</p>
-    </section>
-    <section class="panel">
-      <h2>Мини-игра</h2>
-      <p>Выбрана игра: ${room.selectedGame === "battleship" ? "Морской бой" : "Крестики-нолики"}</p>
-      <p>Сейчас подключена основа лобби и одноразового приглашения. Игровая логика и приватные поля флота будут добавлены следующим этапом.</p>
-    </section>
-    ${isOwner ? `<section class="panel"><button id="delete" class="danger">Удалить лобби</button></section>` : `<p class="muted">Ты подключён как второй игрок. Управление лобби доступно создателю.</p>`}
-  </main>`;
+  document.body.classList.remove("obs-page");
+  app.innerHTML = '<main class="wrap"><a href="' + location.pathname + '">← Все комнаты</a>' +
+    '<header><h1>' + escapeHtml(room.name) + '</h1><p>Создатель: ' + escapeHtml(room.ownerName) + '</p></header>' +
+    '<section class="panel"><h2>Ссылки комнаты</h2>' +
+    (room.accessMode === "obs-only" ? '<p class="notice">Одиночная комната — приглашение второго игрока отключено.</p>' : '<p>Приглашение для второго игрока</p><code>' + escapeHtml(invite) + '</code><button id="copyInvite">Скопировать приглашение</button>') +
+    '<p>OBS — только просмотр</p><code>' + escapeHtml(obs) + '</code><button id="copyObs">Скопировать OBS-ссылку</button></section>' +
+    '<section class="panel"><h2>Игроки</h2><p>Создатель: ' + escapeHtml(room.ownerName) + '</p>' +
+    (room.accessMode === "obs-only" ? '<p class="notice">Одиночный режим — модератор управляет обоими символами.</p>' : '<p>Второй игрок: ' + (room.guestUid ? escapeHtml(room.guestName || "Подключён") : "Ожидаем приглашённого") + '</p>') +
+    '<p>Последняя активность: ' + formatDate(room.lastUsedAt) + '</p></section>' +
+    '<section class="panel"><h2>' + (room.selectedGame === "xo" ? "Крестики-нолики" : "Морской бой") + '</h2>' +
+    (room.selectedGame === "xo" ? '<p class="overlay-status">' + xoStatus(gameState) + '</p>' + xoBoardHtml(gameState, true) +
+      '<p>Ходов: ' + gameState.moves + '</p>' + (isOwner ? '<button id="resetXO" class="primary">Начать заново</button>' : '') +
+      (room.accessMode === "obs-only" ? '<p class="muted">В одиночном режиме модератор по очереди ставит X и O.</p>' : '') :
+      '<p>Игровое поле «Морского боя» ещё не подключено.</p>') + '</section>' +
+    (isOwner ? '<section class="panel"><button id="delete" class="danger">Удалить лобби</button></section>' : '<p class="muted">Ты подключён как второй игрок. Управление лобби доступно создателю.</p>') + '</main>';
   const copyInvite = document.querySelector<HTMLButtonElement>("#copyInvite");
   if (copyInvite) copyInvite.onclick = () => copyText(invite);
   document.querySelector<HTMLButtonElement>("#copyObs")!.onclick = () => copyText(obs);
+  document.querySelectorAll<HTMLButtonElement>("[data-xo-cell]").forEach(button => {
+    button.onclick = () => void makeXOMove(Number(button.dataset.xoCell), isOwner, isGuest);
+  });
+  const reset = document.querySelector<HTMLButtonElement>("#resetXO");
+  if (reset) reset.onclick = () => void resetXO();
   const del = document.querySelector<HTMLButtonElement>("#delete");
   if (del) del.onclick = () => void deleteLobby(activeLobbyId);
-  void isGuest;
 }
-
 function renderError(message: string): void {
   app.innerHTML = `<main class="wrap"><section class="panel"><h2>Не удалось открыть страницу</h2><p>${escapeHtml(message)}</p><a class="button" href="${location.pathname}">На главную</a></section></main>`;
 }
