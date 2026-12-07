@@ -143,8 +143,16 @@ function shotResult(ships: number[][], shots: string[], cell: number): "miss" | 
 function allSunk(ships: number[][], shots: string[]): boolean { return ships.every(ship => ship.every(cell => shots.includes(String(cell)))); }
 function chooseAiShot(state: BattleshipState): number {
   const used = new Set(state.aiShots.map(Number)); const available = Array.from({length: 100}, (_, i) => i).filter(i => !used.has(i));
-  const hits = state.aiShots.map(Number).filter(i => shotResult(state.playerShips, state.aiShots, i) !== "miss");
-  if (state.difficulty !== "easy" && hits.length) { const candidates = [...new Set(hits.flatMap(neighbors))].filter(i => !used.has(i)); if (candidates.length) return candidates[Math.floor(Math.random() * candidates.length)]; }
+  // Продолжаем добивать только те корабли, по которым уже есть попадания,
+  // но которые ещё не потоплены полностью.
+  const activeHits = state.aiShots.map(Number).filter(i => {
+    const ship = state.playerShips.find(item => item.includes(i));
+    return !!ship && !ship.every(cell => used.has(cell));
+  });
+  if (state.difficulty !== "easy" && activeHits.length) {
+    const candidates = [...new Set(activeHits.flatMap(neighbors))].filter(i => !used.has(i));
+    if (candidates.length) return candidates[Math.floor(Math.random() * candidates.length)];
+  }
   if (state.difficulty === "hard") { const parity = available.filter(i => ((i % 10) + Math.floor(i / 10)) % 2 === 0); if (parity.length) return parity[Math.floor(Math.random() * parity.length)]; }
   return available[Math.floor(Math.random() * available.length)];
 }
@@ -193,8 +201,8 @@ async function placeShipAt(start: number): Promise<void> {
 }
 async function randomizePlayerFleet(): Promise<void> { if (!activeLobby || activeLobby.owner !== uid) return; await runTransaction(ref(db, "lobbies/" + activeLobbyId + "/gameState"), current => { if (!current || current.phase !== "placing") return; return {...current, playerShips: makeFleet(), phase: "playing", updatedAt: Date.now()}; }); }
 function battleGrid(ships: number[][], shots: string[], isTarget: boolean, interactive: boolean): string {
-  const shipCells = new Set(ships.flat()); const shotSet = new Set(shots.map(Number));
-  return '<div class="battle-grid">' + Array.from({length: 100}, (_, cell) => { const hit = shotSet.has(cell), occupied = shipCells.has(cell), ship = occupied ? ships.find(item => item.includes(cell)) : undefined; const sunk = !!ship && hit && ship.every(c => shotSet.has(c)); let shipShape = ""; if (ship) { const horizontal = ship.length < 2 || Math.floor(ship[0] / 10) === Math.floor(ship[1] / 10); const position = ship.indexOf(cell); shipShape = " ship " + (horizontal ? "horizontal" : "vertical") + (position === 0 ? " ship-start" : position === ship.length - 1 ? " ship-end" : " ship-middle"); } const cls = hit ? (occupied ? "hit" + (sunk ? " sunk" : "") : "miss") : (!isTarget && occupied ? shipShape : ""); const content = hit ? (occupied ? (sunk ? "✹" : "×") : "·") : ""; return interactive && isTarget ? '<button class="battle-cell ' + cls + '" data-fire="' + cell + '"' + (hit ? " disabled" : "") + '>' + content + '</button>' : '<div class="battle-cell ' + cls + '">' + content + '</div>'; }).join("") + '</div>';
+  const shipCells = new Set(ships.flat()); const shotSet = new Set(shots.map(Number)); const latestShot = shots.length ? Number(shots[shots.length - 1]) : -1;
+  return '<div class="battle-grid">' + Array.from({length: 100}, (_, cell) => { const hit = shotSet.has(cell), occupied = shipCells.has(cell), ship = occupied ? ships.find(item => item.includes(cell)) : undefined; const sunk = !!ship && hit && ship.every(c => shotSet.has(c)); let shipShape = ""; if (ship) { const horizontal = ship.length < 2 || Math.floor(ship[0] / 10) === Math.floor(ship[1] / 10); const position = ship.indexOf(cell); shipShape = " ship " + (horizontal ? "horizontal" : "vertical") + (position === 0 ? " ship-start" : position === ship.length - 1 ? " ship-end" : " ship-middle"); } const cls = (hit ? (occupied ? "hit" + (sunk ? " sunk" : "") : "miss") : (!isTarget && occupied ? shipShape : "")) + (cell === latestShot ? " shot-new" : ""); const content = hit ? (occupied ? (sunk ? "✹" : "×") : "·") : ""; return interactive && isTarget ? '<button class="battle-cell ' + cls + '" data-fire="' + cell + '"' + (hit ? " disabled" : "") + '>' + content + '</button>' : '<div class="battle-cell ' + cls + '">' + content + '</div>'; }).join("") + '</div>';
 }
 function battleStatus(state: BattleshipState): string { if (state.winner === "player") return "Победа! Все корабли противника потоплены."; if (state.winner === "ai") return "Компьютер победил. Попробуй ещё раз!"; if (state.phase === "placing") return "Модератор расставляет корабли."; return state.turn === "player" ? "Твой ход — выбери клетку на поле противника." : "Компьютер думает…"; }
 function battleStats(state: BattleshipState): string { const sunkPlayer = state.playerShips.filter(ship => ship.every(c => state.aiShots.includes(String(c)))).length; const sunkAi = state.aiShips.filter(ship => ship.every(c => state.playerShots.includes(String(c)))).length; return '<p class="battle-stats">Потоплено: ты — ' + sunkAi + '/10 · ИИ — ' + sunkPlayer + '/10</p>'; }
