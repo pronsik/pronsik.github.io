@@ -259,10 +259,10 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
   const obs = makeLink("obs", activeLobbyId);
   if (readOnly) {
     app.innerHTML = `<main class="overlay">
-      <h2>${escapeHtml(room.name)}</h2><p>МОРСКОЙ БОЙ</p>
-      <div class="stats"><div><b>${room.ownerName ? escapeHtml(room.ownerName) : "Игрок 1"}</b><strong>—</strong><small>Кораблей потоплено</small></div>
-      <div><b>${room.guestName ? escapeHtml(room.guestName) : "Игрок 2"}</b><strong>—</strong><small>Кораблей потоплено</small></div></div>
-      <p>${room.status === "waiting" ? "Ожидание второго игрока" : "Матч: " + room.status}</p>
+      <h2>${escapeHtml(room.name)}</h2><p>${room.selectedGame === "battleship" ? "МОРСКОЙ БОЙ" : "КРЕСТИКИ-НОЛИКИ"}</p>
+      <div class="stats"><div><b>${room.ownerName ? escapeHtml(room.ownerName) : "Игрок 1"}</b><strong>—</strong><small>${room.selectedGame === "battleship" ? "Кораблей потоплено" : "Игрок · создатель"}</small></div>
+      ${room.accessMode === "obs-only" ? "" : `<div><b>${room.guestName ? escapeHtml(room.guestName) : "Игрок 2"}</b><strong>—</strong><small>${room.selectedGame === "battleship" ? "Кораблей потоплено" : "Второй игрок"}</small></div>`}</div>
+      <p>${room.accessMode === "obs-only" ? "Одиночный режим · OBS" : room.status === "waiting" ? "Ожидание второго игрока" : "Матч: " + room.status}</p>
       <small>OBS · обновляется при изменении комнаты</small>
     </main>`;
     return;
@@ -279,7 +279,7 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
     <section class="panel">
       <h2>Игроки</h2>
       <p>Создатель: ${escapeHtml(room.ownerName)}</p>
-      <p>Второй игрок: ${room.guestUid ? escapeHtml(room.guestName || "Подключён") : "Ожидаем приглашённого"}</p>
+      ${room.accessMode === "obs-only" ? `<p class="notice">Одиночный режим — второй игрок не требуется.</p>` : `<p>Второй игрок: ${room.guestUid ? escapeHtml(room.guestName || "Подключён") : "Ожидаем приглашённого"}</p>`}
       <p>Последняя активность: ${formatDate(room.lastUsedAt)}</p>
     </section>
     <section class="panel">
