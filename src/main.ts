@@ -66,7 +66,7 @@ function formatDate(value?: number): string {
 async function start(): Promise<void> {
   app.innerHTML = `<main class="wrap"><section class="panel">Подключение к Firebase…</section></main>`;
   try {
-    uid = await ensureSignedIn();
+    uid = await Promise.race([\n      ensureSignedIn(),\n      new Promise<string>((_, reject) => setTimeout(() => reject(new Error("Firebase не ответил за 15 секунд. Проверь подключение к интернету и доступность анонимной авторизации в Firebase Console.")), 15000))\n    ]);
     if (obsId) {
       watchLobby(obsId, true);
     } else if (inviteId) {
@@ -102,7 +102,7 @@ function renderHome(): void {
     if (!ownerName || !name) return alert("Заполни имя модератора и название комнаты.");
     const modal = document.createElement("div");
     modal.className = "modal-backdrop";
-    modal.innerHTML = "<section class='modal-card'><button class='modal-close' id='closeMode'>×</button><div class='section-kicker'>ШАГ 2 · ВЫБОР РЕЖИМА</div><h2>Во что играем?</h2><p class='muted'>Выбери игру и формат комнаты.</p><div class='game-options'><button type='button' class='game-option selected' data-game='xo'><span class='game-emoji'>✕ ○</span><strong>Крестики-нолики</strong><small>Для стрима и игры на двоих</small></button><button type='button' class='game-option' data-game='battleship'><span class='game-emoji'>⚓</span><strong>Морской бой</strong><small>Классическая игра на двоих</small></button></div><div id='xoModes' class='mode-options'><div class='section-kicker'>ФОРМАТ КОМНАТЫ</div><label class='mode-option'><input type='radio' name='xoMode' value='obs-only' checked><span><b>Одиночная — только OBS</b><small>Без приглашения второго игрока.</small></span></label><label class='mode-option'><input type='radio' name='xoMode' value='two-player'><span><b>На двоих</b><small>Создатель и один приглашённый игрок.</small></span></label></div><div id='battleModes' class='mode-options' hidden><div class='section-kicker'>РЕЖИМ МОРСКОГО БОЯ</div><label class='mode-option'><input type='radio' name='battleMode' value='ai' checked><span><b>Против ИИ</b><small>Играешь против компьютера.</small></span></label><label class='mode-option'><input type='radio' name='battleMode' value='two-player' disabled><span><b>На двоих</b><small>Сетевой режим — скоро появится.</small></span></label><div class='section-kicker'>СЛОЖНОСТЬ</div><label class='mode-option'><input type='radio' name='aiDifficulty' value='easy' checked><span><b>Лёгкая</b><small>Случайные выстрелы.</small></span></label><label class='mode-option'><input type='radio' name='aiDifficulty' value='medium'><span><b>Средняя</b><small>После попадания проверяет соседние клетки.</small></span></label><label class='mode-option'><input type='radio' name='aiDifficulty' value='hard'><span><b>Сложная</b><small>Ищет вероятные линии кораблей и добивает цель.</small></span></label></div><p id='battleNote' class='mode-note' hidden>Выбери режим и сложность компьютера.</p><button id='confirmMode' class='primary create-button'>Создать комнату →</button></section>";
+    modal.innerHTML = "<section class='modal-card'><button class='modal-close' id='closeMode'>×</button><div class='section-kicker'>ШАГ 2 · ВЫБОР РЕЖИМА</div><h2>Во что играем?</h2><p class='muted'>Выбери игру и формат комнаты.</p><div class='game-options'><button type='button' class='game-option selected' data-game='xo'><span class='game-emoji'>✕ ○</span><strong>Крестики-нолики</strong><small>Для стрима и игры на двоих</small></button><button type='button' class='game-option' data-game='battleship'><span class='game-emoji'>⚓</span><strong>Морской бой</strong><small>Игра против компьютера</small></button></div><div id='xoModes' class='mode-options'><div class='section-kicker'>ФОРМАТ КОМНАТЫ</div><label class='mode-option'><input type='radio' name='xoMode' value='obs-only' checked><span><b>Одиночная — только OBS</b><small>Без приглашения второго игрока.</small></span></label><label class='mode-option'><input type='radio' name='xoMode' value='two-player'><span><b>На двоих</b><small>Создатель и один приглашённый игрок.</small></span></label></div><div id='battleModes' class='mode-options' hidden><div class='section-kicker'>РЕЖИМ МОРСКОГО БОЯ</div><label class='mode-option'><input type='radio' name='battleMode' value='ai' checked><span><b>Против ИИ</b><small>Играешь против компьютера.</small></span></label><label class='mode-option'><input type='radio' name='battleMode' value='two-player' disabled><span><b>На двоих</b><small>Пока недоступен. Сейчас можно играть только против ИИ.</small></span></label><div class='section-kicker'>СЛОЖНОСТЬ</div><label class='mode-option'><input type='radio' name='aiDifficulty' value='easy' checked><span><b>Лёгкая</b><small>Случайные выстрелы.</small></span></label><label class='mode-option'><input type='radio' name='aiDifficulty' value='medium'><span><b>Средняя</b><small>После попадания проверяет соседние клетки.</small></span></label><label class='mode-option'><input type='radio' name='aiDifficulty' value='hard'><span><b>Сложная</b><small>Ищет вероятные линии кораблей и добивает цель.</small></span></label></div><p id='battleNote' class='mode-note' hidden>Выбери режим и сложность компьютера.</p><button id='confirmMode' class='primary create-button'>Создать комнату →</button></section>";
     document.body.appendChild(modal);
     let game: Lobby["selectedGame"] = "xo";
     const modeBox = modal.querySelector<HTMLDivElement>("#xoModes")!;
@@ -324,19 +324,26 @@ function neighbors(index: number): number[] {
   return out;
 }
 function makeFleet(): number[][] {
-  const occupied = new Set<number>(), ships: number[][] = [];
-  for (const length of FLEET) {
-    let placed = false;
-    for (let attempt = 0; attempt < 300 && !placed; attempt++) {
-      const horizontal = Math.random() < .5, x = Math.floor(Math.random() * (horizontal ? 11 - length : 10));
-      const y = Math.floor(Math.random() * (horizontal ? 10 : 11 - length));
-      const cells = Array.from({length}, (_, i) => (y + (horizontal ? 0 : i)) * 10 + x + (horizontal ? i : 0));
-      if (cells.some(c => occupied.has(c) || neighbors(c).some(n => occupied.has(n)))) continue;
-      cells.forEach(c => occupied.add(c)); ships.push(cells); placed = true;
+  // Несколько ограниченных попыток: генератор никогда не уходит в бесконечную рекурсию.
+  for (let restart = 0; restart < 80; restart++) {
+    const occupied = new Set<number>(), ships: number[][] = [];
+    let complete = true;
+    for (const length of FLEET) {
+      let placed = false;
+      for (let attempt = 0; attempt < 500 && !placed; attempt++) {
+        const horizontal = Math.random() < .5;
+        const x = Math.floor(Math.random() * (horizontal ? 11 - length : 10));
+        const y = Math.floor(Math.random() * (horizontal ? 10 : 11 - length));
+        const cells = Array.from({length}, (_, i) => (y + (horizontal ? 0 : i)) * 10 + x + (horizontal ? i : 0));
+        if (cells.some(c => occupied.has(c) || neighbors(c).some(n => occupied.has(n)))) continue;
+        cells.forEach(c => occupied.add(c)); ships.push(cells); placed = true;
+      }
+      if (!placed) { complete = false; break; }
     }
-    if (!placed) return makeFleet();
+    if (complete) return ships;
   }
-  return ships;
+  // Гарантированная допустимая расстановка как резервный вариант.
+  return [[0,1,2,3],[5,6,7],[20,21,22],[24,25],[27],[29],[40,41],[43,44],[46],[48]];
 }
 function createBattleshipState(difficulty: BattleDifficulty, now = Date.now()): BattleshipState {
   return { phase: "playing", difficulty, playerShips: makeFleet(), aiShips: makeFleet(), playerShots: [], aiShots: [], turn: "player", winner: "", updatedAt: now };
