@@ -267,7 +267,8 @@ async function makeXOMove(index: number, isOwner: boolean, isGuest: boolean): Pr
   if (!room || room.selectedGame !== "xo") return;
   const solo = room.accessMode === "obs-only";
   await runTransaction(ref(db, "lobbies/" + activeLobbyId + "/gameState"), (current: XOState | null) => {
-    if (!current || current.winner || current.board[index]) return;
+    current = current || { board: Array(9).fill(""), turn: "X", winner: "", moves: 0, updatedAt: Date.now() };
+    if (current.winner || current.board[index]) return;
     if (solo ? !isOwner : (current.turn === "X" ? !isOwner : !isGuest)) return;
     const board = [...current.board];
     board[index] = current.turn;
