@@ -9,7 +9,7 @@ const MASTER_UID = "tInFWOAhW7akV3TCKcTUgxNv7yp2";
 type XOState = { board: ("" | "X" | "O")[]; turn: "X" | "O"; winner: "" | "X" | "O" | "draw"; moves: number; updatedAt: number };
 type BattleDifficulty = "easy" | "medium" | "hard";
 type BattleshipState = {
-  phase: "playing" | "finished";
+  phase: "placing" | "playing" | "finished";
   difficulty: BattleDifficulty;
   playerShips: number[][];
   aiShips: number[][];
@@ -38,6 +38,7 @@ let uid = "";
 let activeLobbyId = "";
 let activeLobby: Lobby | null = null;
 let stopLobbyListener: (() => void) | null = null;
+let placementHorizontal = true;
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 const params = new URLSearchParams(location.search);
@@ -349,7 +350,7 @@ function makeFleet(): number[][] {
   return [[0,1,2,3],[5,6,7],[20,21,22],[24,25],[27],[29],[40,41],[43,44],[46],[48]];
 }
 function createBattleshipState(difficulty: BattleDifficulty, now = Date.now()): BattleshipState {
-  return { phase: "playing", difficulty, playerShips: makeFleet(), aiShips: makeFleet(), playerShots: [], aiShots: [], turn: "player", winner: "", updatedAt: now };
+  return { phase: "placing", difficulty, playerShips: [], aiShips: makeFleet(), playerShots: [], aiShots: [], turn: "player", winner: "", updatedAt: now };
 }
 function normalizeBattleshipState(raw: unknown, difficulty: BattleDifficulty = "easy"): BattleshipState {
   const value = raw && typeof raw === "object" ? raw as Partial<BattleshipState> : {};
@@ -365,9 +366,9 @@ function normalizeBattleshipState(raw: unknown, difficulty: BattleDifficulty = "
     value.difficulty === "medium" || value.difficulty === "hard" || value.difficulty === "easy"
       ? value.difficulty : difficulty;
   return {
-    phase: value.phase === "finished" ? "finished" : "playing",
+    phase: value.phase === "finished" ? "finished" : value.phase === "placing" ? "placing" : "playing",
     difficulty: safeDifficulty,
-    playerShips: validShips(value.playerShips) ? value.playerShips : makeFleet(),
+    playerShips: value.phase === "placing" && Array.isArray(value.playerShips) ? value.playerShips as number[][] : validShips(value.playerShips) ? value.playerShips : makeFleet(),
     aiShips: validShips(value.aiShips) ? value.aiShips : makeFleet(),
     playerShots: validShots(value.playerShots) ? value.playerShots.map(String) : [],
     aiShots: validShots(value.aiShots) ? value.aiShots.map(String) : [],
@@ -401,8 +402,10 @@ function chooseAiShot(state: BattleshipState): number {
 async function fireAt(cell: number): Promise<void> {
   if (!activeLobby || activeLobby.selectedGame !== "battleship" || activeLobby.owner !== uid) return;
   await runTransaction(ref(db, "lobbies/" + activeLobbyId + "/gameState"), (raw: BattleshipState | null) => {
-    if (!raw || raw.phase !== "playing" || raw.turn !== "player" || raw.playerShots.includes(String(cell))) return;
-    const state: BattleshipState = {...raw, playerShots: [...raw.playerShots, String(cell)], updatedAt: Date.now()};
+    if (!raw) return;
+    const safe = normalizeBattleshipState(raw, activeLobby?.aiDifficulty || "easy");
+    if (safe.phase !== "playing" || safe.turn !== "player" || safe.playerShots.includes(String(cell))) return;
+    const state: BattleshipState = {...safe, playerShots: [...safe.playerShots, String(cell)], updatedAt: Date.now()};
     if (allSunk(state.aiShips, state.playerShots)) return {...state, phase: "finished", winner: "player"};
     state.turn = "ai";
     const aiCell = chooseAiShot(state);
@@ -417,14 +420,52 @@ async function resetBattleship(): Promise<void> {
   const difficulty = activeLobby.aiDifficulty || "easy";
   await set(ref(db, "lobbies/" + activeLobbyId + "/gameState"), createBattleshipState(difficulty));
 }
+
+function placementGridHtml(ships: number[][]): string {
+  const occupied = new Set(ships.flat());
+  return '<div class="battle-grid placement-grid">' + Array.from({length:100}, (_, cell) =>
+    '<button class="battle-cell ' + (occupied.has(cell) ? 'ship' : '') + '" data-place="' + cell + '">' +
+    (occupied.has(cell) ? '⚓' : '') + '</button>'
+  ).join('') + '</div>';
+}
+function canPlaceShip(existing: number[][], start: number, length: number, horizontal: boolean): number[] | null {
+  const x = start % 10, y = Math.floor(start / 10);
+  if ((horizontal && x + length > 10) || (!horizontal && y + length > 10)) return null;
+  const cells = Array.from({length}, (_, i) => horizontal ? y * 10 + x + i : (y + i) * 10 + x);
+  const occupied = new Set(existing.flat());
+  if (cells.some(cell => occupied.has(cell) || neighbors(cell).some(n => occupied.has(n)))) return null;
+  return cells;
+}
+async function placeShipAt(start: number): Promise<void> {
+  if (!activeLobby || activeLobby.owner !== uid) return;
+  await runTransaction(ref(db, "lobbies/" + activeLobbyId + "/gameState"), current => {
+    if (!current || current.phase !== "placing" || !Array.isArray(current.playerShips)) return;
+    const placed = current.playerShips as number[][];
+    const length = FLEET[placed.length];
+    if (!length) return;
+    const cells = canPlaceShip(placed, start, length, placementHorizontal);
+    if (!cells) return;
+    const next = [...placed, cells];
+    return {...current, playerShips: next, phase: next.length === FLEET.length ? "playing" : "placing", updatedAt: Date.now()};
+  });
+}
+async function randomizePlayerFleet(): Promise<void> {
+  if (!activeLobby || activeLobby.owner !== uid) return;
+  await runTransaction(ref(db, "lobbies/" + activeLobbyId + "/gameState"), current => {
+    if (!current || current.phase !== "placing") return;
+    return {...current, playerShips: makeFleet(), phase: "playing", updatedAt: Date.now()};
+  });
+}
+
 function battleGrid(ships: number[][], shots: string[], isTarget: boolean, interactive: boolean): string {
   const shipCells = new Set(ships.flat());
   const shotSet = new Set(shots.map(Number));
   return '<div class="battle-grid">' + Array.from({length:100}, (_, cell) => {
     const hit = shotSet.has(cell), occupied = shipCells.has(cell);
-    const sunk = occupied && hit && ships.find(ship => ship.includes(cell))!.every(c => shotSet.has(c));
+    const ship = occupied ? ships.find(item => item.includes(cell)) : undefined;
+    const sunk = !!ship && hit && ship.every(c => shotSet.has(c));
     const cls = hit ? (occupied ? "hit" : "miss") : (!isTarget && occupied ? "ship" : "");
-    const content = hit ? (occupied ? (sunk ? "✹" : "×") : "·") : (!isTarget && occupied ? "▰" : "");
+    const content = hit ? (occupied ? (sunk ? "✹" : "×") : "·") : (!isTarget && occupied ? "⚓" : "");
     return interactive && isTarget
       ? '<button class="battle-cell ' + cls + '" data-fire="' + cell + '"' + (hit ? " disabled" : "") + '>' + content + '</button>'
       : '<div class="battle-cell ' + cls + '">' + content + '</div>';
@@ -459,6 +500,14 @@ function renderLobby(room: Lobby, isOwner: boolean, isGuest: boolean, readOnly: 
     return;
   }
   document.body.classList.remove("obs-page");
+  if (room.selectedGame === "battleship" && battleState?.phase === "placing" && isOwner) {
+    const nextLength = FLEET[battleState.playerShips.length];
+    app.innerHTML = '<main class="wrap"><a href="' + location.pathname + '">← Все комнаты</a><header><h1>' + escapeHtml(room.name) + '</h1><p>Расстановка флота перед игрой</p></header><section class="panel placement-panel"><h2>Расставь корабли</h2><p class="overlay-status">Осталось кораблей: ' + (FLEET.length - battleState.playerShips.length) + ' · Текущий: ' + (nextLength ? nextLength + ' палубы' : 'готово') + '</p><p class="muted">Кликни по клетке для размещения. Корабли не должны соприкасаться, даже по диагонали.</p><div class="placement-toolbar"><button id="rotateShip">Повернуть: ' + (placementHorizontal ? 'горизонтально' : 'вертикально') + '</button><button id="randomFleet" class="primary">Расставить случайно</button></div>' + placementGridHtml(battleState.playerShips) + '</section></main>';
+    document.querySelector<HTMLButtonElement>("#rotateShip")!.onclick = () => { placementHorizontal = !placementHorizontal; renderLobby(room, isOwner, isGuest, readOnly); };
+    document.querySelector<HTMLButtonElement>("#randomFleet")!.onclick = () => void randomizePlayerFleet();
+    document.querySelectorAll<HTMLButtonElement>("[data-place]").forEach(button => button.onclick = () => void placeShipAt(Number(button.dataset.place)));
+    return;
+  }
   app.innerHTML = '<main class="wrap"><a href="' + location.pathname + '">← Все комнаты</a>' +
     '<header><h1>' + escapeHtml(room.name) + '</h1><p>Создатель: ' + escapeHtml(room.ownerName) + '</p></header>' +
     '<section class="panel"><h2>Ссылки комнаты</h2>' +
