@@ -57,3 +57,14 @@ code{display:block;white-space:normal;overflow-wrap:anywhere;padding:12px;backgr
 .stats strong{display:block;font-size:34px;margin:10px}.stats small{display:block;color:#aabbd4;line-height:1.4}
 .overlay-status{padding:12px;border-radius:10px;background:#1c3556;color:#cde2ff}
 @media(max-width:560px){.wrap{margin-top:20px}.hero{margin:34px 0 24px}.panel,.create-panel{padding:19px;border-radius:16px}.game-options{grid-template-columns:1fr}.game-option{min-height:100px}.status-row{align-items:flex-start}.status-row b{max-width:58%}}
+
+/* OBS canvas stays transparent; the compact panel keeps the legacy look. */
+body.obs-page{background:transparent!important;min-height:0}
+body.obs-page #app{background:transparent}
+body.obs-page .overlay{background:rgba(12,22,37,.92);border:1px solid #344d70}
+.xo-board{display:grid;grid-template-columns:repeat(3,minmax(64px,92px));gap:7px;justify-content:center;margin:18px auto}
+.xo-cell{width:100%;aspect-ratio:1/1;margin:0;padding:0;border:1px solid #405a7b;border-radius:10px;background:#172a45;color:#f5f7fb;font-size:clamp(28px,6vw,46px);font-weight:800;display:flex;align-items:center;justify-content:center}
+.xo-cell:disabled{opacity:1;cursor:default}
+.xo-cell:not(:disabled):hover{background:#243e61}
+.xo-overlay{width:min(600px,96vw)}
+.xo-overlay .xo-cell{background:rgba(27,42,64,.92)}
