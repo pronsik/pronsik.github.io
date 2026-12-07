@@ -72,12 +72,6 @@ function renderHome(): void {
         <h2>Создать лобби</h2>
         <label>Имя модератора<input id="ownerName" maxlength="32" placeholder="Например, Alex"></label>
         <label>Название комнаты<input id="lobbyName" maxlength="48" placeholder="Комната стрима"></label>
-        <label>Игра
-          <select id="selectedGame">
-            <option value="xo">Крестики-нолики (XO)</option>
-            <option value="battleship">Морской бой</option>
-          </select>
-        </label>
         <button id="create" class="primary">Создать лобби</button>
       </section>
       <section class="panel">
@@ -86,26 +80,44 @@ function renderHome(): void {
       ${uid === MASTER_UID ? `<section class="panel"><h2>Панель владельца</h2><div id="allRooms">Загрузка комнат…</div></section>` : ""}
     </main>`;
   document.querySelector<HTMLButtonElement>("#create")!.onclick = () => {
-    void createLobby().catch(error => {
-      alert("Не удалось создать лобби: " + (error instanceof Error ? error.message : String(error)));
+    const ownerName = document.querySelector<HTMLInputElement>("#ownerName")!.value.trim();
+    const name = document.querySelector<HTMLInputElement>("#lobbyName")!.value.trim();
+    if (!ownerName || !name) return alert("Заполни имя модератора и название комнаты.");
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+    modal.innerHTML = "<section class='modal-card'><button class='modal-close' id='closeMode'>×</button><div class='section-kicker'>ШАГ 2 · ВЫБОР РЕЖИМА</div><h2>Во что играем?</h2><p class='muted'>Выбери игру и формат комнаты.</p><div class='game-options'><button type='button' class='game-option selected' data-game='xo'><span class='game-emoji'>✕ ○</span><strong>Крестики-нолики</strong><small>Для стрима и игры на двоих</small></button><button type='button' class='game-option' data-game='battleship'><span class='game-emoji'>⚓</span><strong>Морской бой</strong><small>Классическая игра на двоих</small></button></div><div id='xoModes' class='mode-options'><div class='section-kicker'>ФОРМАТ КОМНАТЫ</div><label class='mode-option'><input type='radio' name='xoMode' value='obs-only' checked><span><b>Одиночная — только OBS</b><small>Без приглашения второго игрока.</small></span></label><label class='mode-option'><input type='radio' name='xoMode' value='two-player'><span><b>На двоих</b><small>Создатель и один приглашённый игрок.</small></span></label></div><p id='battleNote' class='mode-note' hidden>Морской бой рассчитан на двух игроков.</p><button id='confirmMode' class='primary create-button'>Создать комнату →</button></section>";
+    document.body.appendChild(modal);
+    let game: Lobby["selectedGame"] = "xo";
+    const modeBox = modal.querySelector<HTMLDivElement>("#xoModes")!;
+    const note = modal.querySelector<HTMLParagraphElement>("#battleNote")!;
+    modal.querySelectorAll<HTMLButtonElement>("[data-game]").forEach(button => button.onclick = () => {
+      game = button.dataset.game as Lobby["selectedGame"];
+      modal.querySelectorAll("[data-game]").forEach(item => item.classList.toggle("selected", item === button));
+      modeBox.hidden = game !== "xo";
+      note.hidden = game !== "battleship";
     });
+    modal.querySelector<HTMLButtonElement>("#closeMode")!.onclick = () => modal.remove();
+    modal.querySelector<HTMLButtonElement>("#confirmMode")!.onclick = () => {
+      const mode = game === "xo" ? (modal.querySelector<HTMLInputElement>("input[name='xoMode']:checked")?.value || "obs-only") : "two-player";
+      modal.remove();
+      void createLobby(game, mode as "obs-only" | "two-player").catch(error => alert("Не удалось создать лобби: " + (error instanceof Error ? error.message : String(error))));
+    };
   };
   void loadMyRooms();
   if (uid === MASTER_UID) void loadAllRooms();
 }
 
-async function createLobby(): Promise<void> {
+async function createLobby(selectedGame: Lobby["selectedGame"], accessMode: "obs-only" | "two-player"): Promise<void> {
   const ownerName = (document.querySelector<HTMLInputElement>("#ownerName")!.value || "").trim();
   const name = (document.querySelector<HTMLInputElement>("#lobbyName")!.value || "").trim();
   if (!ownerName || !name) return alert("Заполни имя модератора и название комнаты.");
-  const selectedGame = document.querySelector<HTMLSelectElement>("#selectedGame")!.value as Lobby["selectedGame"];
   const newRef = push(ref(db, "lobbies"));
   const key = newRef.key;
   if (!key) throw new Error("Не удалось создать ID комнаты");
   const now = Date.now();
   const lobby: Lobby = {
     owner: uid, ownerName, name, createdAt: now, lastUsedAt: now,
-    selectedGame, status: "waiting"
+    selectedGame, accessMode, status: "waiting"
   };
   // Пишем два пути отдельно: так Firebase покажет, какое именно правило
   // запрещает запись, вместо общей ошибки для multi-location update.
@@ -204,6 +216,7 @@ async function joinLobby(id: string): Promise<void> {
   const snap = await get(lobbyRef);
   if (!snap.exists()) return renderError("Лобби не найдено.");
   const room = snap.val() as Lobby;
+  if (room.accessMode === "obs-only") return renderError("Это одиночная комната: доступна только создателю и OBS.");
   if (room.owner === uid) {
     location.href = `?lobby=${encodeURIComponent(id)}`;
     return;
